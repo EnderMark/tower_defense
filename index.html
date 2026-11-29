@@ -122,19 +122,8 @@
           <button id="btn-zoom-reset" class="btn btn-cam" title="Centra mappa">⌖</button>
         </div>
 
-        <!-- COMPACT CENTERED FLOATING DOCK (Easy to reach!) -->
-        <div class="dock-wrap">
-          <!-- Contextual Sub-bar (Energia/Difese or Undo Dig) -->
-          <div id="sub-bar" class="sub-bar hidden"></div>
-
-          <!-- 4 Big Main Action Buttons -->
-          <div class="main-dock" id="main-dock"></div>
-
-          <!-- Short contextual hint -->
-          <div id="tool-desc" class="dock-hint">
-            Tocca o trascina al centro delle rocce per marcarle.
-          </div>
-        </div>
+        <!-- Contextual Sub-bar floats cleanly right above the bottom dock -->
+        <div id="sub-bar" class="sub-bar hidden"></div>
 
         <!-- GAME OVER / VICTORY MODAL -->
         <div id="end-modal" class="modal-backdrop hidden">
@@ -152,6 +141,14 @@
           </div>
         </div>
       </main>
+
+      <!-- DEDICATED COMPACT BOTTOM DOCK (Never covers the map!) -->
+      <footer class="dock-footer">
+        <div class="main-dock" id="main-dock"></div>
+        <div id="tool-desc" class="dock-hint">
+          Tocca o trascina al centro delle rocce per marcarle.
+        </div>
+      </footer>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

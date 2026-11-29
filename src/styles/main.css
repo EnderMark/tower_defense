@@ -44,13 +44,18 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 6px 14px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 6px 12px;
+  padding-top: calc(6px + env(safe-area-inset-top, 0px));
   background: linear-gradient(180deg, #17222e 0%, #101821 100%);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   z-index: 10;
 }
+.hud-top::-webkit-scrollbar { display: none; }
 
 .hud-brand h1 {
   font-size: 1.25rem;
@@ -365,42 +370,43 @@ body {
 
 .btn-cam:hover { background: #243344; }
 
-/* COMPACT CENTERED FLOATING DOCK */
-.dock-wrap {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+/* DEDICATED COMPACT BOTTOM DOCK */
+.dock-footer {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  z-index: 20;
-  max-width: calc(100vw - 24px);
+  gap: 4px;
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, #121b25 0%, #0b1016 100%);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  z-index: 15;
 }
 
 .sub-bar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: stretch;
   gap: 6px;
   padding: 6px;
-  background: rgba(15, 23, 32, 0.95);
+  background: rgba(15, 23, 32, 0.96);
   border: 1px solid #32465c;
   border-radius: 10px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(8px);
+  z-index: 20;
+  max-width: calc(100vw - 24px);
 }
 
 .main-dock {
   display: flex;
   align-items: stretch;
+  justify-content: center;
   gap: 6px;
-  padding: 6px;
-  background: rgba(13, 20, 28, 0.94);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(8px);
+  max-width: 100%;
 }
 
 .dock-btn {
@@ -581,10 +587,15 @@ body {
 
 .modal-actions { display: flex; justify-content: center; gap: 10px; }
 
-@media (max-width: 820px) {
+@media (max-width: 860px) {
   .hud-brand { display: none; }
-  .mini-bar { width: 64px; }
-  .dock-btn { padding: 8px 11px; font-size: 0.88rem; }
-  .sub-btn { min-width: 82px; padding: 6px 8px; }
+  .hud-top { padding: 5px 8px; gap: 6px; }
+  .metric-pill { padding: 3px 7px; gap: 5px; flex-shrink: 0; }
+  .mini-bar { width: 54px; }
+  .btn-wave { padding: 6px 9px; font-size: 0.7rem; white-space: nowrap; }
+  .btn-icon { min-width: 30px; padding: 5px 6px; }
+  .dock-btn { padding: 7px 10px; font-size: 0.86rem; gap: 5px; }
+  .sub-btn { min-width: 78px; padding: 6px 8px; }
   .dock-hint { display: none; }
+  .tutorial-card { width: min(290px, calc(100vw - 20px)); padding: 8px 10px; }
 }

@@ -54,16 +54,23 @@ export class GameRenderer {
   private viewW = 800;
   private viewH = 600;
 
+  private resizeObserver: ResizeObserver | null = null;
+
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    const context = canvas.getContext('2d');
+    const context = canvas.getContext('2d', { alpha: false });
     if (!context) throw new Error('Canvas 2D context unavailable');
     this.ctx = context;
     this.resize();
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(canvas.parentElement);
+    }
   }
 
   public get tileSize(): number {
-    return this.baseTileSize * this.zoom;
+    // Snap to integer pixels to eliminate 1px subpixel seams on 1x/1.25x/1.5x desktop displays
+    return Math.max(20, Math.floor(this.baseTileSize * this.zoom));
   }
 
   public get offsetX(): number {
@@ -80,19 +87,22 @@ export class GameRenderer {
     const parent = this.canvas.parentElement;
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (rect.width < 10 || rect.height < 10) return;
 
-    this.viewW = rect.width;
-    this.viewH = rect.height;
-    this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    this.viewW = Math.floor(rect.width);
+    this.viewH = Math.floor(rect.height);
+
+    this.canvas.width = Math.max(1, Math.floor(this.viewW * dpr));
+    this.canvas.height = Math.max(1, Math.floor(this.viewH * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = true;
 
-    const pad = 16;
-    const availW = Math.max(120, rect.width - pad * 2);
-    const availH = Math.max(120, rect.height - pad * 2);
-    // Fit comfortably while keeping tiles generously large
-    this.baseTileSize = Math.max(28, Math.min(availW / GRID_COLS, availH / GRID_ROWS));
+    const padX = 16;
+    const padY = 14;
+    const availW = Math.max(120, this.viewW - padX * 2);
+    const availH = Math.max(120, this.viewH - padY * 2);
+    this.baseTileSize = Math.max(24, Math.floor(Math.min(availW / GRID_COLS, availH / GRID_ROWS)));
     this.clampPan();
   }
 
