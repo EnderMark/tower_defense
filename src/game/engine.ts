@@ -82,6 +82,7 @@ export class GameEngine {
   private panLastX = 0;
   private panLastY = 0;
   private lastDragKey = '';
+  private digDragAction: 'mark' | 'unmark' | null = null;
 
   // Keyboard camera panning
   private keysHeld = new Set<string>();
@@ -209,6 +210,27 @@ export class GameEngine {
   public setSpeed(s: 1 | 2): void {
     this.speed = s;
     this.emitHud();
+  }
+
+  public toggleSpeed(): void {
+    this.speed = this.speed === 1 ? 2 : 1;
+    this.emitHud();
+  }
+
+  public clearDigMarks(): void {
+    let cleared = 0;
+    for (let y = 0; y < this.grid.rows; y++) {
+      for (let x = 0; x < this.grid.cols; x++) {
+        if (this.grid.tiles[y][x].markedForDig) {
+          this.grid.tiles[y][x].markedForDig = false;
+          cleared++;
+        }
+      }
+    }
+    if (cleared > 0) {
+      this.sound.playSwitch(false);
+      this.emitHud();
+    }
   }
 
   public toggleMute(): void {
@@ -466,6 +488,16 @@ export class GameEngine {
       if (e.button !== 0) return;
       this.pointerDown = true;
       this.lastDragKey = `${pos.x},${pos.y}`;
+      if (this.activeTool === 'dig') {
+        const t = this.grid.getTile(pos.x, pos.y);
+        if (t && (t.type === 'rock' || t.type === 'metal_vein')) {
+          this.digDragAction = t.markedForDig ? 'unmark' : 'mark';
+        } else {
+          this.digDragAction = null;
+        }
+      } else {
+        this.digDragAction = null;
+      }
       this.applyToolAt(pos.x, pos.y, false);
     });
 
@@ -477,10 +509,15 @@ export class GameEngine {
         return;
       }
 
-      const pos = this.renderer.screenToTile(e.clientX, e.clientY);
-      this.hoverTile = pos;
-      if (!this.pointerDown || !pos) return;
-      const key = `${pos.x},${pos.y}`;
+      const hoverPos = this.renderer.screenToTile(e.clientX, e.clientY);
+      this.hoverTile = hoverPos;
+      if (!this.pointerDown) return;
+
+      // Require cursor to enter the inner 64% of a tile while dragging so grazing corners never misclicks!
+      const dragPos = this.renderer.screenToTile(e.clientX, e.clientY, 0.18);
+      if (!dragPos) return;
+
+      const key = `${dragPos.x},${dragPos.y}`;
       if (key === this.lastDragKey) return;
       this.lastDragKey = key;
       if (
@@ -489,7 +526,7 @@ export class GameEngine {
         this.activeTool === 'bulkhead' ||
         this.activeTool === 'demolish'
       ) {
-        this.applyToolAt(pos.x, pos.y, true);
+        this.applyToolAt(dragPos.x, dragPos.y, true);
       }
     });
 
@@ -497,6 +534,7 @@ export class GameEngine {
       this.pointerDown = false;
       this.isPanning = false;
       this.lastDragKey = '';
+      this.digDragAction = null;
     });
 
     canvas.addEventListener('pointerleave', () => {
@@ -529,12 +567,12 @@ export class GameEngine {
     const tile = this.grid.getTile(x, y);
     if (!tile) return;
 
-    // Clicking an existing Relay toggles it immediately
+    // Clicking an existing Relay toggles it immediately from any non-demolish tool!
     if (
       !isDrag &&
       tile.building?.type === 'relay' &&
       !tile.building.broken &&
-      (this.activeTool === 'select' || this.activeTool === 'relay')
+      this.activeTool !== 'demolish'
     ) {
       this.toggleRelayAt(x, y);
       return;
@@ -544,7 +582,10 @@ export class GameEngine {
 
     if (this.activeTool === 'dig') {
       if (tile.type === 'rock' || tile.type === 'metal_vein') {
-        if (!tile.markedForDig) {
+        const wantMark = this.digDragAction
+          ? this.digDragAction === 'mark'
+          : !tile.markedForDig;
+        if (wantMark && !tile.markedForDig) {
           tile.markedForDig = true;
           this.sound.playSwitch(true);
           if (this.tutorialStep === 'dig') {
@@ -552,9 +593,10 @@ export class GameEngine {
             this.activeTool = 'cable';
           }
           this.emitHud();
-        } else if (!isDrag) {
+        } else if (!wantMark && tile.markedForDig) {
           tile.markedForDig = false;
           this.sound.playSwitch(false);
+          this.emitHud();
         }
       }
       return;
@@ -723,6 +765,17 @@ export class GameEngine {
       tutorialProgress: this.getTutorialProgressLabel(),
       hoverInfo: this.getHoverInfo(),
       zoomPercent: Math.round(this.renderer.zoom * 100),
+      markedDigCount: this.countMarkedDigTiles(),
     });
+  }
+
+  private countMarkedDigTiles(): number {
+    let count = 0;
+    for (let y = 0; y < this.grid.rows; y++) {
+      for (let x = 0; x < this.grid.cols; x++) {
+        if (this.grid.tiles[y][x].markedForDig) count++;
+      }
+    }
+    return count;
   }
 }

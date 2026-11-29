@@ -120,11 +120,29 @@ export class GameRenderer {
     this.panY = Math.max(-maxPanY, Math.min(maxPanY, this.panY));
   }
 
-  public screenToTile(clientX: number, clientY: number): GridPos | null {
+  public screenToTile(
+    clientX: number,
+    clientY: number,
+    innerMargin = 0
+  ): GridPos | null {
     const rect = this.canvas.getBoundingClientRect();
-    const x = Math.floor((clientX - rect.left - this.offsetX) / this.tileSize);
-    const y = Math.floor((clientY - rect.top - this.offsetY) / this.tileSize);
+    const fx = (clientX - rect.left - this.offsetX) / this.tileSize;
+    const fy = (clientY - rect.top - this.offsetY) / this.tileSize;
+    const x = Math.floor(fx);
+    const y = Math.floor(fy);
     if (x < 0 || x >= GRID_COLS || y < 0 || y >= GRID_ROWS) return null;
+    if (innerMargin > 0) {
+      const localX = fx - x;
+      const localY = fy - y;
+      if (
+        localX < innerMargin ||
+        localX > 1 - innerMargin ||
+        localY < innerMargin ||
+        localY > 1 - innerMargin
+      ) {
+        return null;
+      }
+    }
     return { x, y };
   }
 
@@ -1103,9 +1121,22 @@ export class GameRenderer {
       ? 'rgba(0, 229, 255, 0.14)'
       : 'rgba(255, 61, 90, 0.16)';
     ctx.strokeStyle = previewColor;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.fillRect(px + 1, py + 1, ts - 2, ts - 2);
     ctx.strokeRect(px + 1, py + 1, ts - 2, ts - 2);
+
+    // Clear visual action cue on hovered tile to prevent misclicks
+    if (activeTool === 'dig' && valid) {
+      ctx.fillStyle = tile.markedForDig ? COLORS.overload : COLORS.veinGold;
+      ctx.font = `bold ${Math.max(12, Math.floor(ts * 0.34))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tile.markedForDig ? '✕' : '⛏', cx, cy);
+    } else if (tile.building?.type === 'relay' && activeTool !== 'demolish') {
+      ctx.strokeStyle = COLORS.powerActive;
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(px + 2, py + 2, ts - 4, ts - 4);
+    }
     ctx.restore();
   }
 

@@ -2,6 +2,8 @@ import { TOOLBAR_TOOLS, VICTORY_WAVE } from './game/constants';
 import { GameEngine } from './game/engine';
 import { HudSnapshot, ToolType, TutorialStep } from './game/types';
 
+type DockCategory = 'dig' | 'power' | 'defense' | 'demolish';
+
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const hudMetal = document.getElementById('hud-metal')!;
 const hudPower = document.getElementById('hud-power')!;
@@ -9,22 +11,20 @@ const hudPowerBar = document.getElementById('hud-power-bar')!;
 const hudCoreBar = document.getElementById('hud-core-bar')!;
 const hudCoreText = document.getElementById('hud-core-text')!;
 const hudWave = document.getElementById('hud-wave')!;
-const hudDrones = document.getElementById('hud-drones')!;
 const btnWave = document.getElementById('btn-wave') as HTMLButtonElement;
 const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
-const btnSpeed1 = document.getElementById('btn-speed-1') as HTMLButtonElement;
-const btnSpeed2 = document.getElementById('btn-speed-2') as HTMLButtonElement;
+const btnSpeed = document.getElementById('btn-speed') as HTMLButtonElement;
 const btnAudio = document.getElementById('btn-audio') as HTMLButtonElement;
 const btnHelp = document.getElementById('btn-help') as HTMLButtonElement;
 const alertBanner = document.getElementById('alert-banner')!;
-const toolbarEl = document.getElementById('toolbar')!;
+
+const mainDockEl = document.getElementById('main-dock')!;
+const subBarEl = document.getElementById('sub-bar')!;
 const toolDescEl = document.getElementById('tool-desc')!;
-const hoverPill = document.getElementById('hover-pill')!;
 
 const btnZoomIn = document.getElementById('btn-zoom-in')!;
 const btnZoomOut = document.getElementById('btn-zoom-out')!;
 const btnZoomReset = document.getElementById('btn-zoom-reset')!;
-const hudZoom = document.getElementById('hud-zoom')!;
 
 const tutorialCard = document.getElementById('tutorial-card')!;
 const tutStepNum = document.getElementById('tut-step-num')!;
@@ -41,18 +41,17 @@ const endKills = document.getElementById('end-kills')!;
 const btnRestart = document.getElementById('btn-restart')!;
 const btnEndless = document.getElementById('btn-endless')!;
 
-const toolButtons = new Map<ToolType, HTMLButtonElement>();
-
-const TOOL_ICONS: Record<ToolType, string> = {
-  select: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M5 3l14 9-7 1-3 7z"/></svg>`,
-  dig: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffab00" stroke-width="2"><path d="M14 4l6 6-9 9-6-6z"/><path d="M4 20l5-5"/></svg>`,
-  cable: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#00e5ff" stroke-width="2.4"><path d="M2 12h20M12 2v20"/><circle cx="12" cy="12" r="3" fill="#00e5ff"/></svg>`,
-  relay: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffab00" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7 13h4l4-5" stroke="#00e5ff" stroke-width="2.2"/></svg>`,
-  generator: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#22c55e" stroke-width="2"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" fill="rgba(34,197,94,0.2)"/></svg>`,
-  laser: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#38f6ff" stroke-width="2"><circle cx="9" cy="12" r="5"/><path d="M14 10h8M14 14h8" stroke-width="2.2"/></svg>`,
-  tesla: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="8" r="4" fill="rgba(0,229,255,0.25)"/><path d="M8 14h8M7 18h10M12 12v8"/></svg>`,
-  bulkhead: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 14h18" stroke="#ffab00"/></svg>`,
-  demolish: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ff3d5a" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>`,
+const ICONS: Record<string, string> = {
+  dig: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffab00" stroke-width="2.1"><path d="M14 4l6 6-9 9-6-6z"/><path d="M4 20l5-5"/></svg>`,
+  power: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#00e5ff" stroke-width="2.1"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" fill="rgba(0,229,255,0.2)"/></svg>`,
+  defense: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#38f6ff" stroke-width="2.1"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg>`,
+  demolish: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ff3d5a" stroke-width="2.1"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>`,
+  cable: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#00e5ff" stroke-width="2.4"><path d="M2 12h20M12 2v20"/><circle cx="12" cy="12" r="3" fill="#00e5ff"/></svg>`,
+  relay: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#ffab00" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7 13h4l4-5" stroke="#00e5ff" stroke-width="2.2"/></svg>`,
+  generator: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#22c55e" stroke-width="2"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" fill="rgba(34,197,94,0.2)"/></svg>`,
+  laser: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#38f6ff" stroke-width="2"><circle cx="9" cy="12" r="5"/><path d="M14 10h8M14 14h8" stroke-width="2.2"/></svg>`,
+  tesla: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="8" r="4" fill="rgba(0,229,255,0.25)"/><path d="M8 14h8M7 18h10M12 12v8"/></svg>`,
+  bulkhead: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 14h18" stroke="#ffab00"/></svg>`,
 };
 
 const TUTORIAL_CONTENT: Record<
@@ -61,106 +60,122 @@ const TUTORIAL_CONTENT: Record<
 > = {
   dig: {
     title: '1. Scava una Vena di Metallo',
-    desc: 'Clicca sulle rocce dorate lampeggianti con <strong>[1] Scava</strong>. I tuoi 3 droni operai estrarranno subito +55 Metallo per costruire!',
+    desc: 'Clicca sulle rocce dorate lampeggianti con <strong>Scava</strong>: i tuoi 3 droni operai estrarranno subito +55 Metallo!',
     highlightTool: 'dig',
   },
   cable: {
     title: '2. Estendi la Rete Elettrica',
-    desc: 'Le torri funzionano solo se collegate fisicamente al Core. Usa <strong>[2] Cavo</strong> e posa almeno 2 cavi verso il tunnel ovest.',
+    desc: 'Apri <strong>Energia → Cavo</strong> e posa almeno 2 cavi verso il tunnel ovest per portare corrente alle difese.',
     highlightTool: 'cable',
   },
   laser: {
     title: '3. Costruisci una Torretta Laser',
-    desc: 'Seleziona <strong>[5] Laser</strong> e piazzala accanto a un cavo azzurro attivo: si illuminerà subito per difendere il corridoio!',
+    desc: 'Apri <strong>Difese → Laser</strong> e piazzala accanto a un cavo azzurro attivo: si illuminerà subito!',
     highlightTool: 'laser',
   },
   relay: {
     title: '4. Prova un Interruttore (Relay)',
-    desc: 'Con <strong>[3] Relay</strong> puoi sostituire un cavo o posarne uno nuovo: cliccandolo spegni un settore tranquillo per deviare energia durante i blackout.',
+    desc: 'Apri <strong>Energia → Relay</strong> e piazzalo su un cavo: potrai cliccarlo in qualsiasi momento per accendere/spegnere quel settore.',
     highlightTool: 'relay',
   },
   launch: {
     title: '5. Tutto pronto per l\'Ondata 1!',
-    desc: 'La linea rossa tratteggiata mostra da dove arriveranno i nemici. Aggiungi altre difese con calma e clicca <strong>AVVIA ONDATA 1</strong> quando sei pronto.',
+    desc: 'La linea rossa mostra il percorso dei nemici. Aggiungi altre difese con calma e clicca <strong>AVVIA ONDATA 1</strong>.',
     highlightWave: true,
   },
 };
 
-function buildToolbar(onSelect: (t: ToolType) => void): void {
-  toolbarEl.innerHTML = '';
+function toolToCategory(tool: ToolType): DockCategory {
+  if (tool === 'cable' || tool === 'relay' || tool === 'generator') return 'power';
+  if (tool === 'laser' || tool === 'tesla' || tool === 'bulkhead') return 'defense';
+  if (tool === 'demolish') return 'demolish';
+  return 'dig';
+}
 
-  const ordered: Array<
-    | { divider: true }
-    | {
-        id: ToolType;
-        label: string;
-        hotkey: string;
-        cost?: number;
-        powerDelta?: number;
-        description: string;
-      }
-  > = [
-    {
-      id: 'select',
-      label: 'Seleziona',
-      hotkey: '0',
-      description: 'Clicca un Relay per accenderlo/spegnerlo in tempo reale.',
-    },
-    TOOLBAR_TOOLS.find((t) => t.id === 'dig')!,
-    TOOLBAR_TOOLS.find((t) => t.id === 'demolish')!,
-    { divider: true },
-    TOOLBAR_TOOLS.find((t) => t.id === 'cable')!,
-    TOOLBAR_TOOLS.find((t) => t.id === 'relay')!,
-    TOOLBAR_TOOLS.find((t) => t.id === 'generator')!,
-    { divider: true },
-    TOOLBAR_TOOLS.find((t) => t.id === 'laser')!,
-    TOOLBAR_TOOLS.find((t) => t.id === 'tesla')!,
-    TOOLBAR_TOOLS.find((t) => t.id === 'bulkhead')!,
+let lastPowerTool: ToolType = 'cable';
+let lastDefenseTool: ToolType = 'laser';
+let lastRenderedSubKey = '';
+
+const mainButtons = new Map<DockCategory, HTMLButtonElement>();
+
+function buildMainDock(onPickCategory: (cat: DockCategory) => void): void {
+  mainDockEl.innerHTML = '';
+  const items: Array<{ cat: DockCategory; label: string }> = [
+    { cat: 'dig', label: 'Scava' },
+    { cat: 'power', label: 'Energia' },
+    { cat: 'defense', label: 'Difese' },
+    { cat: 'demolish', label: 'Demolisci' },
   ];
 
-  for (const item of ordered) {
-    if ('divider' in item) {
-      const div = document.createElement('div');
-      div.className = 'tool-divider';
-      toolbarEl.appendChild(div);
-      continue;
-    }
-
+  for (const item of items) {
     const btn = document.createElement('button');
-    btn.className = 'tool-btn';
-    btn.dataset.tool = item.id;
-    btn.title = item.description;
-
-    const costHtml =
-      item.cost !== undefined ? `<span class="tool-cost">${item.cost}M</span>` : `<span>—</span>`;
-    let powerHtml = '';
-    if (item.powerDelta && item.powerDelta > 0) {
-      powerHtml = `<span class="tool-power-pos">+${item.powerDelta}MW</span>`;
-    } else if (item.powerDelta && item.powerDelta < 0) {
-      powerHtml = `<span class="tool-power-neg">${item.powerDelta}MW</span>`;
-    }
-
-    btn.innerHTML = `
-      <div class="tool-head">
-        <span class="tool-svg">${TOOL_ICONS[item.id]}</span>
-        <span class="tool-key">${item.hotkey}</span>
-      </div>
-      <span class="tool-name">${item.label}</span>
-      <div class="tool-meta">${costHtml}${powerHtml}</div>
-    `;
-
-    btn.addEventListener('click', () => onSelect(item.id));
-    toolbarEl.appendChild(btn);
-    toolButtons.set(item.id, btn);
+    btn.className = 'dock-btn';
+    btn.innerHTML = `${ICONS[item.cat]}<span>${item.label}</span>`;
+    btn.addEventListener('click', () => onPickCategory(item.cat));
+    mainDockEl.appendChild(btn);
+    mainButtons.set(item.cat, btn);
   }
 }
 
-function getToolDescription(tool: ToolType): string {
-  if (tool === 'select') {
-    return 'Modalità Selezione: clicca qualsiasi Interruttore (Relay) per accendere o spegnere quel ramo elettrico.';
+function renderSubBar(
+  cat: DockCategory,
+  activeTool: ToolType,
+  metal: number,
+  markedDigCount: number,
+  tutTool: ToolType | undefined,
+  onSelectTool: (t: ToolType) => void,
+  onClearDig: () => void
+): void {
+  const key = `${cat}|${activeTool}|${markedDigCount}|${tutTool ?? ''}|${Math.floor(metal / 5)}`;
+  if (key === lastRenderedSubKey) return;
+  lastRenderedSubKey = key;
+
+  if (cat === 'dig') {
+    if (markedDigCount > 0) {
+      subBarEl.classList.remove('hidden');
+      subBarEl.innerHTML = '';
+      const clearBtn = document.createElement('button');
+      clearBtn.className = 'btn-clear-dig';
+      clearBtn.textContent = `✕ Annulla scavi marcati (${markedDigCount})`;
+      clearBtn.addEventListener('click', onClearDig);
+      subBarEl.appendChild(clearBtn);
+    } else {
+      subBarEl.classList.add('hidden');
+    }
+    return;
   }
-  const found = TOOLBAR_TOOLS.find((t) => t.id === tool);
-  return found ? found.description : '';
+
+  if (cat === 'demolish') {
+    subBarEl.classList.add('hidden');
+    return;
+  }
+
+  const tools = TOOLBAR_TOOLS.filter((t) => t.group === cat);
+  subBarEl.classList.remove('hidden');
+  subBarEl.innerHTML = '';
+
+  for (const t of tools) {
+    const btn = document.createElement('button');
+    btn.className = 'sub-btn';
+    if (t.id === activeTool) btn.classList.add('active');
+    if (t.cost !== undefined && metal < t.cost) btn.classList.add('unaffordable');
+    if (t.id === tutTool) btn.classList.add('tut-pulse');
+
+    const costHtml = t.cost !== undefined ? `<span class="tool-cost">${t.cost}M</span>` : '';
+    const pwrHtml =
+      t.powerDelta && t.powerDelta > 0
+        ? `<span class="tool-power-pos">+${t.powerDelta}MW</span>`
+        : t.powerDelta && t.powerDelta < 0
+        ? `<span class="tool-power-neg">${t.powerDelta}MW</span>`
+        : '';
+
+    btn.innerHTML = `
+      <div class="sub-top">${ICONS[t.id]}<span>${t.label}</span></div>
+      <div class="sub-meta">${costHtml}${pwrHtml}</div>
+    `;
+    btn.addEventListener('click', () => onSelectTool(t.id));
+    subBarEl.appendChild(btn);
+  }
 }
 
 function syncHud(snap: HudSnapshot): void {
@@ -176,22 +191,16 @@ function syncHud(snap: HudSnapshot): void {
   const hpPct = Math.max(0, Math.min(100, (snap.coreHp / snap.coreMaxHp) * 100));
   hudCoreBar.style.width = `${hpPct}%`;
   hudCoreBar.classList.toggle('danger', hpPct < 35);
-  hudCoreText.textContent = `${snap.coreHp} / ${snap.coreMaxHp}`;
+  hudCoreText.textContent = `${snap.coreHp}`;
 
   hudWave.textContent =
     snap.wave <= VICTORY_WAVE ? `${snap.wave} / ${VICTORY_WAVE}` : `${snap.wave} ∞`;
-  hudDrones.textContent = snap.dronesStatus;
-  hudZoom.textContent = `${snap.zoomPercent}%`;
-  hoverPill.textContent = snap.hoverInfo;
 
-  let nextWaveLabel = '';
-  if (snap.waveActive) {
-    nextWaveLabel = `ONDATA ${snap.wave} (${snap.enemiesRemaining} nemici)`;
-  } else if (snap.waitingFirstWave) {
-    nextWaveLabel = `AVVIA ONDATA 1`;
-  } else {
-    nextWaveLabel = `AVVIA ONDATA ${snap.wave + 1} (${snap.prepTimer}s)`;
-  }
+  const nextWaveLabel = snap.waveActive
+    ? `ONDATA ${snap.wave} (${snap.enemiesRemaining})`
+    : snap.waitingFirstWave
+    ? `AVVIA ONDATA 1`
+    : `ONDATA ${snap.wave + 1} (${snap.prepTimer}s)`;
   btnWave.disabled = snap.waveActive;
   if (btnWave.textContent !== nextWaveLabel) {
     btnWave.textContent = nextWaveLabel;
@@ -199,12 +208,19 @@ function syncHud(snap: HudSnapshot): void {
 
   btnPause.textContent = snap.paused ? '▶' : '⏸';
   btnPause.classList.toggle('active', snap.paused);
-  btnSpeed1.classList.toggle('active', snap.speed === 1);
-  btnSpeed2.classList.toggle('active', snap.speed === 2);
+  btnSpeed.textContent = `${snap.speed}x`;
+  btnSpeed.classList.toggle('active', snap.speed === 2);
   btnAudio.textContent = snap.muted ? '🔇' : '🔊';
   btnAudio.classList.toggle('active', !snap.muted);
 
-  // Interactive Tutorial Card
+  // Track last selected tool in each category
+  if (snap.activeTool === 'cable' || snap.activeTool === 'relay' || snap.activeTool === 'generator') {
+    lastPowerTool = snap.activeTool;
+  } else if (snap.activeTool === 'laser' || snap.activeTool === 'tesla' || snap.activeTool === 'bulkhead') {
+    lastDefenseTool = snap.activeTool;
+  }
+
+  // Tutorial card
   let tutHighlightTool: ToolType | undefined;
   let tutHighlightWave = false;
   if (snap.tutorialStep !== 'done') {
@@ -223,32 +239,42 @@ function syncHud(snap: HudSnapshot): void {
   // Alert banner
   const alerts: string[] = [];
   if (snap.overloadedCount > 0) {
-    alerts.push(
-      `⚠ SOVRACCARICO RETE: ${snap.overloadedCount} TORR${snap.overloadedCount === 1 ? 'E' : 'I'} IN BLACKOUT — SPEGNI UN RELAY O COSTRUISCI UN GENERATORE`
-    );
+    alerts.push(`⚠ SOVRACCARICO: ${snap.overloadedCount} TORR${snap.overloadedCount === 1 ? 'E' : 'I'} IN BLACKOUT`);
   }
   if (snap.brokenCableCount > 0) {
-    alerts.push(
-      `⚡ SABOTAGGIO: ${snap.brokenCableCount} CAV${snap.brokenCableCount === 1 ? 'O' : 'I'} TAGLIAT${snap.brokenCableCount === 1 ? 'O' : 'I'} — DRONI IN RIPARAZIONE`
-    );
+    alerts.push(`⚡ ${snap.brokenCableCount} CAV${snap.brokenCableCount === 1 ? 'O' : 'I'} TAGLIAT${snap.brokenCableCount === 1 ? 'O' : 'I'} — DRONI IN RIPARAZIONE`);
   }
   if (alerts.length > 0) {
-    alertBanner.textContent = alerts.join('   |   ');
+    alertBanner.textContent = alerts.join('  |  ');
     alertBanner.classList.remove('hidden');
   } else {
     alertBanner.classList.add('hidden');
   }
 
-  toolDescEl.textContent = getToolDescription(snap.activeTool);
-  for (const [id, btn] of toolButtons.entries()) {
-    btn.classList.toggle('active', id === snap.activeTool);
-    btn.classList.toggle('tut-pulse', id === tutHighlightTool);
-    const info = TOOLBAR_TOOLS.find((t) => t.id === id);
-    if (info?.cost !== undefined) {
-      btn.classList.toggle('unaffordable', snap.metal < info.cost);
-    }
+  // Update 4-tab main dock & contextual 3-item sub-bar
+  const activeCat = toolToCategory(snap.activeTool);
+  const tutCat = tutHighlightTool ? toolToCategory(tutHighlightTool) : undefined;
+
+  for (const [cat, btn] of mainButtons.entries()) {
+    btn.classList.toggle('active', cat === activeCat && (cat === 'power' || cat === 'defense'));
+    btn.classList.toggle('dig-active', cat === 'dig' && activeCat === 'dig');
+    btn.classList.toggle('demolish-active', cat === 'demolish' && activeCat === 'demolish');
+    btn.classList.toggle('tut-pulse', cat === tutCat && cat !== activeCat);
   }
 
+  renderSubBar(
+    activeCat,
+    snap.activeTool,
+    snap.metal,
+    snap.markedDigCount,
+    tutHighlightTool,
+    (t) => engine.setTool(t),
+    () => engine.clearDigMarks()
+  );
+
+  toolDescEl.textContent = snap.hoverInfo;
+
+  // Game Over / Victory modal
   if (snap.gameOver || snap.victory) {
     endModal.classList.remove('hidden');
     modalCard.classList.toggle('victory', snap.victory);
@@ -265,12 +291,17 @@ function syncHud(snap: HudSnapshot): void {
 }
 
 const engine = new GameEngine(canvas, syncHud);
-buildToolbar((tool) => engine.setTool(tool));
+
+buildMainDock((cat) => {
+  if (cat === 'dig') engine.setTool('dig');
+  else if (cat === 'power') engine.setTool(lastPowerTool);
+  else if (cat === 'defense') engine.setTool(lastDefenseTool);
+  else if (cat === 'demolish') engine.setTool('demolish');
+});
 
 btnWave.addEventListener('click', () => engine.launchWaveNow());
 btnPause.addEventListener('click', () => engine.togglePause());
-btnSpeed1.addEventListener('click', () => engine.setSpeed(1));
-btnSpeed2.addEventListener('click', () => engine.setSpeed(2));
+btnSpeed.addEventListener('click', () => engine.toggleSpeed());
 btnAudio.addEventListener('click', () => engine.toggleMute());
 btnHelp.addEventListener('click', () => engine.restartTutorial());
 btnSkipTut.addEventListener('click', () => engine.skipTutorial());
@@ -286,8 +317,6 @@ window.addEventListener('keydown', (e) => {
   if (key === ' ') {
     e.preventDefault();
     engine.togglePause();
-  } else if (key === 'Escape' || key === '0') {
-    engine.setTool('select');
   } else if (key === '1') {
     engine.setTool('dig');
   } else if (key === '2') {
