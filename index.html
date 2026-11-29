@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d131a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>GRIDFALL — Bunker Sci-Fi Tower Defense</title>
+    <meta
+      name="description"
+      content="GRIDFALL: Difendi il Nucleo sotterraneo, scava vene di metallo, costruisci una rete elettrica fisica e gestisci i blackout in tempo reale."
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rajdhani:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="./assets/index-D5XHugTw.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-bF3JZGLH.css">
+  </head>
+  <body>
+    <div id="app">
+      <!-- STREAMLINED TOP HUD -->
+      <header class="hud-top">
+        <div class="hud-brand">
+          <h1>GRIDFALL</h1>
+        </div>
+
+        <div class="hud-metrics">
+          <div class="metric-pill" title="Metallo disponibile">
+            <span class="pill-icon metal-ic">◆</span>
+            <div class="pill-body">
+              <span class="metric-label">METALLO</span>
+              <span class="metric-value metal" id="hud-metal">200</span>
+            </div>
+          </div>
+
+          <div class="metric-pill" title="Energia Usata / Prodotta (MW)">
+            <span class="pill-icon power-ic">⚡</span>
+            <div class="pill-body">
+              <div class="power-row">
+                <span class="metric-label">ENERGIA</span>
+                <span class="metric-value power" id="hud-power">0 / 60 MW</span>
+              </div>
+              <div class="mini-bar">
+                <div class="mini-bar-fill power-fill" id="hud-power-bar"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-pill" title="Integrità del Nucleo Centrale">
+            <span class="pill-icon core-ic">⬡</span>
+            <div class="pill-body">
+              <div class="power-row">
+                <span class="metric-label">CORE</span>
+                <span class="metric-value" id="hud-core-text">500</span>
+              </div>
+              <div class="mini-bar">
+                <div class="mini-bar-fill core-fill" id="hud-core-bar"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-pill" title="Ondata corrente">
+            <div class="pill-body">
+              <span class="metric-label">ONDATA</span>
+              <span class="metric-value wave" id="hud-wave">0 / 12</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-wave" class="btn btn-wave" title="Avvia l'ondata quando sei pronto">
+            AVVIA ONDATA 1
+          </button>
+
+          <div class="btn-group">
+            <button id="btn-pause" class="btn btn-icon" title="Pausa [Spazio]">⏸</button>
+            <button id="btn-speed" class="btn btn-icon" title="Cambia velocità 1x / 2x">1x</button>
+            <button id="btn-audio" class="btn btn-icon active" title="Audio On/Off">🔊</button>
+            <button id="btn-reset" class="btn btn-icon" title="Riavvia partita (clicca 2 volte)">↻</button>
+            <button id="btn-fullscreen" class="btn btn-icon" title="Schermo intero">⛶</button>
+            <button id="btn-help" class="btn btn-icon" title="Riavvia Tutorial">?</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ALERT BANNER -->
+      <div id="alert-banner" class="alert-banner hidden"></div>
+
+      <!-- MAIN CANVAS VIEWPORT -->
+      <main class="viewport">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- INTERACTIVE TUTORIAL BANNER -->
+        <aside id="tutorial-card" class="tutorial-card">
+          <div class="tutorial-top">
+            <span class="tutorial-badge">TUTORIAL <span id="tut-step-num">1/4</span></span>
+            <button id="btn-skip-tut" class="btn-link">Salta</button>
+          </div>
+          <div class="tut-steps" id="tut-steps">
+            <span class="tut-seg active"></span>
+            <span class="tut-seg"></span>
+            <span class="tut-seg"></span>
+            <span class="tut-seg"></span>
+          </div>
+          <h3 id="tut-title">1. Scava una Vena di Metallo</h3>
+          <p id="tut-desc">
+            Clicca sulle rocce dorate lampeggianti con <strong>Scava</strong>: i droni operai estrarranno subito Metallo.
+          </p>
+        </aside>
+
+        <!-- SLIM VERTICAL ZOOM CONTROLS (Right Edge) -->
+        <div class="camera-controls">
+          <button id="btn-zoom-in" class="btn btn-cam" title="Zoom avanti">+</button>
+          <button id="btn-zoom-out" class="btn btn-cam" title="Zoom indietro">−</button>
+          <button id="btn-zoom-reset" class="btn btn-cam" title="Centra mappa">⌖</button>
+        </div>
+
+        <!-- Contextual Sub-bar floats cleanly right above the bottom dock -->
+        <div id="sub-bar" class="sub-bar hidden"></div>
+
+        <!-- GAME OVER / VICTORY MODAL -->
+        <div id="end-modal" class="modal-backdrop hidden">
+          <div class="modal-card">
+            <h2 id="end-title">NUCLEO DISTRUTTO</h2>
+            <p id="end-subtitle">La rete elettrica è collassata.</p>
+            <div class="end-stats">
+              <div><span>Ondata raggiunta</span><strong id="end-wave">0</strong></div>
+              <div><span>Nemici eliminati</span><strong id="end-kills">0</strong></div>
+            </div>
+            <div class="modal-actions">
+              <button id="btn-endless" class="btn btn-primary hidden">CONTINUA (ENDLESS)</button>
+              <button id="btn-restart" class="btn btn-wave">NUOVA PARTITA</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- DEDICATED COMPACT BOTTOM DOCK (Never covers the map!) -->
+      <footer class="dock-footer">
+        <div class="main-dock" id="main-dock"></div>
+        <div id="tool-desc" class="dock-hint">
+          Tocca o trascina al centro delle rocce per marcarle.
+        </div>
+      </footer>
+    </div>
+
+  </body>
+</html>
