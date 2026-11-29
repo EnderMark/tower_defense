@@ -70,7 +70,7 @@ export class GameRenderer {
 
   public get tileSize(): number {
     // Snap to integer pixels to eliminate 1px subpixel seams on 1x/1.25x/1.5x desktop displays
-    return Math.max(20, Math.floor(this.baseTileSize * this.zoom));
+    return Math.max(14, Math.floor(this.baseTileSize * this.zoom));
   }
 
   public get offsetX(): number {
@@ -98,11 +98,11 @@ export class GameRenderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = true;
 
-    const padX = 16;
-    const padY = 14;
-    const availW = Math.max(120, this.viewW - padX * 2);
-    const availH = Math.max(120, this.viewH - padY * 2);
-    this.baseTileSize = Math.max(24, Math.floor(Math.min(availW / GRID_COLS, availH / GRID_ROWS)));
+    const padX = this.viewH < 420 ? 8 : 16;
+    const padY = this.viewH < 420 ? 6 : 14;
+    const availW = Math.max(100, this.viewW - padX * 2);
+    const availH = Math.max(100, this.viewH - padY * 2);
+    this.baseTileSize = Math.max(14, Math.floor(Math.min(availW / GRID_COLS, availH / GRID_ROWS)));
     this.clampPan();
   }
 

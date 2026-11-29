@@ -589,13 +589,46 @@ body {
 
 @media (max-width: 860px) {
   .hud-brand { display: none; }
-  .hud-top { padding: 5px 8px; gap: 6px; }
+  .hud-top { padding: 4px 8px; gap: 6px; }
   .metric-pill { padding: 3px 7px; gap: 5px; flex-shrink: 0; }
-  .mini-bar { width: 54px; }
-  .btn-wave { padding: 6px 9px; font-size: 0.7rem; white-space: nowrap; }
-  .btn-icon { min-width: 30px; padding: 5px 6px; }
-  .dock-btn { padding: 7px 10px; font-size: 0.86rem; gap: 5px; }
-  .sub-btn { min-width: 78px; padding: 6px 8px; }
+  .metric-value { white-space: nowrap; font-size: 0.76rem; }
+  .mini-bar { width: 48px; }
+  .btn-wave { padding: 5px 9px; font-size: 0.7rem; white-space: nowrap; }
+  .btn-icon { min-width: 28px; padding: 4px 6px; font-size: 0.72rem; }
+  .dock-btn { padding: 6px 10px; font-size: 0.85rem; gap: 5px; }
+  .sub-btn { min-width: 76px; padding: 5px 8px; }
   .dock-hint { display: none; }
-  .tutorial-card { width: min(290px, calc(100vw - 20px)); padding: 8px 10px; }
+}
+
+/* Ultra-compact landscape mode for mobile browsers with URL bar (short viewport height) */
+@media (max-height: 520px) {
+  .hud-top { padding: 3px 8px; gap: 6px; }
+  .metric-pill { padding: 2px 7px; }
+  .metric-label { font-size: 0.52rem; }
+  .metric-value { font-size: 0.74rem; white-space: nowrap; }
+  .mini-bar { height: 4px; width: 48px; }
+  .btn-wave { padding: 4px 9px; font-size: 0.7rem; white-space: nowrap; }
+  .btn-icon { min-width: 28px; padding: 4px 6px; font-size: 0.72rem; }
+
+  /* Turn tutorial card into a slim top-strip banner so it NEVER overlaps the map or sub-bar */
+  .tutorial-card {
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(560px, calc(100vw - 88px));
+    padding: 5px 10px;
+    border-left-width: 3px;
+  }
+  .tutorial-card.tut-flash { transform: translateX(-50%) scale(1.01); }
+  .tut-steps { margin-bottom: 3px; }
+  .tutorial-card h3 { display: inline; font-size: 0.82rem; margin-right: 6px; }
+  .tutorial-card p { display: inline; font-size: 0.76rem; line-height: 1.2; }
+
+  .dock-footer { padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px)); }
+  .dock-btn { padding: 5px 10px; font-size: 0.84rem; }
+  .sub-bar { bottom: 6px; padding: 4px; }
+  .sub-btn { min-width: 78px; padding: 4px 8px; }
+  .sub-top { font-size: 0.82rem; }
+  .dock-hint { display: none; }
+  .btn-cam { width: 28px; height: 28px; font-size: 0.82rem; }
 }

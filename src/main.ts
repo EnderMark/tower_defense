@@ -16,6 +16,7 @@ const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
 const btnSpeed = document.getElementById('btn-speed') as HTMLButtonElement;
 const btnAudio = document.getElementById('btn-audio') as HTMLButtonElement;
 const btnReset = document.getElementById('btn-reset') as HTMLButtonElement;
+const btnFullscreen = document.getElementById('btn-fullscreen') as HTMLButtonElement;
 const btnHelp = document.getElementById('btn-help') as HTMLButtonElement;
 const alertBanner = document.getElementById('alert-banner')!;
 
@@ -362,6 +363,17 @@ btnWave.addEventListener('click', () => engine.launchWaveNow());
 btnPause.addEventListener('click', () => engine.togglePause());
 btnSpeed.addEventListener('click', () => engine.toggleSpeed());
 btnAudio.addEventListener('click', () => engine.toggleMute());
+if (!document.documentElement.requestFullscreen) {
+  btnFullscreen.classList.add('hidden');
+} else {
+  btnFullscreen.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+}
 btnHelp.addEventListener('click', () => engine.restartTutorial());
 btnSkipTut.addEventListener('click', () => engine.skipTutorial());
 btnZoomIn.addEventListener('click', () => engine.zoomIn());
