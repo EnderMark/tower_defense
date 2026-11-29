@@ -2,12 +2,20 @@
 <html lang="it">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d131a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>GRIDFALL — Bunker Sci-Fi Tower Defense</title>
     <meta
       name="description"
       content="GRIDFALL: Difendi il Nucleo sotterraneo, scava vene di metallo, costruisci una rete elettrica fisica e gestisci i blackout in tempo reale."
     />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -26,38 +34,58 @@
         </div>
 
         <div class="hud-metrics">
-          <div class="metric" title="Metallo disponibile">
-            <span class="metric-label">METALLO</span>
-            <span class="metric-value metal" id="hud-metal">160</span>
-          </div>
-
-          <div class="metric" id="metric-power" title="Energia Usata / Prodotta (MW)">
-            <span class="metric-label">ENERGIA</span>
-            <span class="metric-value power" id="hud-power">0 / 60 MW</span>
-          </div>
-
-          <div class="metric" title="Integrità del Nucleo Centrale">
-            <span class="metric-label">CORE HP</span>
-            <div class="core-bar-wrap">
-              <div class="core-bar-fill" id="hud-core-bar"></div>
-              <span class="core-bar-text" id="hud-core-text">500 / 500</span>
+          <div class="metric-pill" title="Metallo disponibile per costruire">
+            <span class="pill-icon metal-ic">◆</span>
+            <div class="pill-body">
+              <span class="metric-label">METALLO</span>
+              <span class="metric-value metal" id="hud-metal">200</span>
             </div>
           </div>
 
-          <div class="metric" title="Ondata corrente">
-            <span class="metric-label">ONDATA</span>
-            <span class="metric-value wave" id="hud-wave">0 / 12</span>
+          <div class="metric-pill" title="Energia Richiesta / Prodotta (MW)">
+            <span class="pill-icon power-ic">⚡</span>
+            <div class="pill-body">
+              <div class="power-row">
+                <span class="metric-label">ENERGIA</span>
+                <span class="metric-value power" id="hud-power">0 / 60 MW</span>
+              </div>
+              <div class="mini-bar">
+                <div class="mini-bar-fill power-fill" id="hud-power-bar"></div>
+              </div>
+            </div>
           </div>
 
-          <div class="metric drones-metric" title="Stato dei 3 Droni Operai Autonomi">
-            <span class="metric-label">DRONI</span>
-            <span class="metric-value drones" id="hud-drones">3 idle</span>
+          <div class="metric-pill" title="Integrità del Nucleo Centrale">
+            <span class="pill-icon core-ic">⬡</span>
+            <div class="pill-body">
+              <div class="power-row">
+                <span class="metric-label">CORE HP</span>
+                <span class="metric-value" id="hud-core-text">500 / 500</span>
+              </div>
+              <div class="mini-bar">
+                <div class="mini-bar-fill core-fill" id="hud-core-bar"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-pill" title="Ondata corrente">
+            <div class="pill-body">
+              <span class="metric-label">ONDATA</span>
+              <span class="metric-value wave" id="hud-wave">0 / 12</span>
+            </div>
+          </div>
+
+          <div class="metric-pill drones-pill" title="Stato dei 3 Droni Operai Autonomi">
+            <div class="pill-body">
+              <span class="metric-label">DRONI</span>
+              <span class="metric-value drones" id="hud-drones">3 pronti</span>
+            </div>
           </div>
         </div>
 
         <div class="hud-actions">
-          <button id="btn-wave" class="btn btn-wave" title="Avvia subito la prossima ondata">
-            AVVIA ONDATA <span id="hud-prep-timer">(22s)</span>
+          <button id="btn-wave" class="btn btn-wave" title="Avvia l'ondata quando sei pronto">
+            AVVIA ONDATA 1
           </button>
 
           <div class="btn-group">
@@ -65,35 +93,42 @@
             <button id="btn-speed-1" class="btn btn-icon active" title="Velocità 1x">1x</button>
             <button id="btn-speed-2" class="btn btn-icon" title="Velocità 2x">2x</button>
             <button id="btn-audio" class="btn btn-icon" title="Audio On/Off">🔊</button>
-            <button id="btn-help" class="btn btn-icon" title="Mostra comandi">?</button>
+            <button id="btn-help" class="btn btn-icon" title="Riavvia Tutorial / Guida">?</button>
           </div>
         </div>
       </header>
 
-      <!-- ALERT BANNER (Overload / Cut Cable) -->
+      <!-- ALERT BANNER -->
       <div id="alert-banner" class="alert-banner hidden"></div>
 
       <!-- MAIN CANVAS VIEWPORT -->
       <main class="viewport">
         <canvas id="game-canvas"></canvas>
 
-        <!-- COMPACT CLOSABLE BRIEFING OVERLAY -->
-        <aside id="briefing-overlay" class="briefing-card">
-          <div class="briefing-header">
-            <span>PROTOCOLLO DIFESA BUNKER</span>
-            <button id="btn-close-briefing" class="btn-close" aria-label="Chiudi">✕</button>
+        <!-- INTERACTIVE TUTORIAL BANNER (Non-blocking, step-by-step) -->
+        <aside id="tutorial-card" class="tutorial-card">
+          <div class="tutorial-top">
+            <span class="tutorial-badge">TUTORIAL <span id="tut-step-num">1/5</span></span>
+            <button id="btn-skip-tut" class="btn-link">Salta</button>
           </div>
-          <ul class="briefing-list">
-            <li><strong>[1] Scava</strong> roccia e vene dorate per estrarre Metallo e aprire corridoi.</li>
-            <li><strong>[2] Cavi &amp; [3] Relay:</strong> collega le torri al Core o ai Generatori; clicca un Relay per deviare energia.</li>
-            <li><strong>[4-7] Difese:</strong> piazza Laser, Tesla, Generatori (+40 MW) e Paratie per creare labirinti.</li>
-            <li><strong>Droni Autonomi:</strong> riparano cavi tagliati dai Sabotatori (priorità 1) e scavano le celle marcate.</li>
-          </ul>
-          <div class="briefing-footer">
-            <span>Tasti: <code>1-8</code> Strumenti · <code>0/Esc</code> Seleziona/Relay · <code>Spazio</code> Pausa · <code>Tasto Dx</code> Commuta Relay</span>
-            <button id="btn-start-briefing" class="btn btn-primary">INIZIA</button>
-          </div>
+          <h3 id="tut-title">Scava una Vena di Metallo</h3>
+          <p id="tut-desc">
+            Clicca sulla roccia dorata lampeggiante con lo strumento <strong>[1] Scava</strong>: i tuoi droni operai andranno a estrarre Metallo automaticamente.
+          </p>
         </aside>
+
+        <!-- TILE INSPECTOR PILL (bottom-left) -->
+        <div id="hover-pill" class="hover-pill">
+          Muovi il cursore sulla mappa · Rotella per Zoom
+        </div>
+
+        <!-- CAMERA ZOOM CONTROLS (bottom-right) -->
+        <div class="camera-controls">
+          <button id="btn-zoom-out" class="btn btn-cam" title="Zoom indietro">−</button>
+          <span id="hud-zoom" class="zoom-label">100%</span>
+          <button id="btn-zoom-in" class="btn btn-cam" title="Zoom avanti">+</button>
+          <button id="btn-zoom-reset" class="btn btn-cam" title="Centra mappa">⌖</button>
+        </div>
 
         <!-- GAME OVER / VICTORY MODAL -->
         <div id="end-modal" class="modal-backdrop hidden">
@@ -112,10 +147,10 @@
         </div>
       </main>
 
-      <!-- BOTTOM BUILD TOOLBAR (1-8 + Select) -->
+      <!-- BOTTOM INTUITIVE ICON TOOLBAR -->
       <footer class="hud-bottom">
         <div class="tool-info-strip">
-          <span id="tool-desc">Clicca/trascina sulla roccia per marcarla ai droni operai.</span>
+          <span id="tool-desc">Clicca o trascina su roccia e vene dorate per farle scavare ai droni.</span>
         </div>
         <div class="toolbar" id="toolbar"></div>
       </footer>

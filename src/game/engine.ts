@@ -3,6 +3,7 @@ import {
   BUILDING_SPECS,
   COLORS,
   CORE_MAX_HP,
+  CORE_POS,
   PREP_TIME_SECONDS,
   STARTING_DRONES,
   STARTING_METAL,
@@ -20,6 +21,7 @@ import {
   updateEnemies,
 } from './entities';
 import { GameGrid } from './grid';
+import { findEnemyPath } from './pathfinding';
 import { recalculatePowerGrid } from './powerGrid';
 import { GameRenderer } from './renderer';
 import {
@@ -33,6 +35,7 @@ import {
   ParticleFX,
   PowerNetworkSummary,
   ToolType,
+  TutorialStep,
   WaveSpawnEntry,
 } from './types';
 
@@ -50,11 +53,13 @@ export class GameEngine {
 
   private powerSummary: PowerNetworkSummary;
   private powerDirty = false;
+  private previewPaths: GridPos[][] = [];
 
   private metal = STARTING_METAL;
   private coreHp = CORE_MAX_HP;
   private wave = 0;
   private waveActive = false;
+  private waitingFirstWave = true;
   private waveSchedule: WaveSpawnEntry[] = [];
   private waveElapsed = 0;
   private prepTimer = PREP_TIME_SECONDS;
@@ -66,10 +71,20 @@ export class GameEngine {
   private victory = false;
   private endlessMode = false;
 
+  // Interactive tutorial state
+  private tutorialStep: TutorialStep = 'dig';
+  private tutCablesPlaced = 0;
+
   private activeTool: ToolType = 'dig';
   private hoverTile: GridPos | null = null;
   private pointerDown = false;
+  private isPanning = false;
+  private panLastX = 0;
+  private panLastY = 0;
   private lastDragKey = '';
+
+  // Keyboard camera panning
+  private keysHeld = new Set<string>();
 
   private simTime = 0;
   private lastFrameTs = 0;
@@ -88,9 +103,12 @@ export class GameEngine {
     this.grid = new GameGrid();
     this.drones = createInitialDrones(STARTING_DRONES);
     this.powerSummary = recalculatePowerGrid(this.grid);
+    this.recomputePreviewPaths();
 
     this.bindCanvasEvents(canvas);
     window.addEventListener('resize', () => this.renderer.resize());
+    window.addEventListener('keydown', (e) => this.keysHeld.add(e.key.toLowerCase()));
+    window.addEventListener('keyup', (e) => this.keysHeld.delete(e.key.toLowerCase()));
     this.emitHud();
   }
 
@@ -99,6 +117,7 @@ export class GameEngine {
     const loop = (ts: number) => {
       const rawDt = Math.min(0.05, Math.max(0, (ts - this.lastFrameTs) / 1000));
       this.lastFrameTs = ts;
+      this.handleCameraKeys(rawDt);
       this.tick(rawDt);
       this.render();
       this.rafId = requestAnimationFrame(loop);
@@ -110,7 +129,7 @@ export class GameEngine {
     cancelAnimationFrame(this.rafId);
   }
 
-  public resetGame(): void {
+  public resetGame(keepTutorialDone = false): void {
     this.grid = new GameGrid(Date.now() & 0xffff);
     this.enemies = [];
     this.drones = createInitialDrones(STARTING_DRONES);
@@ -122,6 +141,7 @@ export class GameEngine {
     this.coreHp = CORE_MAX_HP;
     this.wave = 0;
     this.waveActive = false;
+    this.waitingFirstWave = true;
     this.waveSchedule = [];
     this.waveElapsed = 0;
     this.prepTimer = PREP_TIME_SECONDS;
@@ -131,7 +151,12 @@ export class GameEngine {
     this.gameOver = false;
     this.victory = false;
     this.endlessMode = false;
+    this.tutorialStep = keepTutorialDone ? 'done' : 'dig';
+    this.tutCablesPlaced = 0;
+    this.activeTool = 'dig';
+    this.renderer.resetCamera();
     this.powerSummary = recalculatePowerGrid(this.grid);
+    this.recomputePreviewPaths();
     this.emitHud();
   }
 
@@ -139,7 +164,34 @@ export class GameEngine {
     this.victory = false;
     this.endlessMode = true;
     this.paused = false;
-    this.prepTimer = 15;
+    this.prepTimer = 25;
+    this.emitHud();
+  }
+
+  public skipTutorial(): void {
+    this.tutorialStep = 'done';
+    this.emitHud();
+  }
+
+  public restartTutorial(): void {
+    this.tutorialStep = 'dig';
+    this.tutCablesPlaced = 0;
+    this.activeTool = 'dig';
+    this.emitHud();
+  }
+
+  public zoomIn(): void {
+    this.renderer.setZoom(this.renderer.zoom + 0.2);
+    this.emitHud();
+  }
+
+  public zoomOut(): void {
+    this.renderer.setZoom(this.renderer.zoom - 0.2);
+    this.emitHud();
+  }
+
+  public resetCamera(): void {
+    this.renderer.resetCamera();
     this.emitHud();
   }
 
@@ -166,10 +218,13 @@ export class GameEngine {
 
   public launchWaveNow(): void {
     if (this.gameOver || this.victory || this.waveActive) return;
-    // Small early-launch metal bonus
-    const bonus = Math.floor(this.prepTimer * 1.2);
-    if (bonus > 0 && this.wave > 0) {
-      this.addMetal(bonus);
+    if (!this.waitingFirstWave && this.wave > 0) {
+      const bonus = Math.floor(this.prepTimer * 1.1);
+      if (bonus > 0) this.addMetal(bonus);
+    }
+    this.waitingFirstWave = false;
+    if (this.tutorialStep === 'launch') {
+      this.tutorialStep = 'done';
     }
     this.startNextWave();
   }
@@ -183,6 +238,45 @@ export class GameEngine {
     this.emitHud();
   }
 
+  private recomputePreviewPaths(): void {
+    const nextWave = this.wave + 1;
+    const activeBreaches = nextWave === 1 ? 1 : nextWave === 2 ? 2 : this.grid.breaches.length;
+    const paths: GridPos[][] = [];
+    for (let i = 0; i < Math.min(activeBreaches, this.grid.breaches.length); i++) {
+      const b = this.grid.breaches[i];
+      const p = findEnemyPath(this.grid, b, CORE_POS, 'infiltrator');
+      if (p.length > 0) {
+        paths.push([b, ...p]);
+      }
+    }
+    this.previewPaths = paths;
+  }
+
+  private getTutorialTargets(): GridPos[] {
+    if (this.tutorialStep === 'dig') {
+      // Point to the guaranteed Metal Vein next to the central chamber
+      const t1 = this.grid.getTile(CORE_POS.x - 3, CORE_POS.y - 2);
+      const t2 = this.grid.getTile(CORE_POS.x - 3, CORE_POS.y - 1);
+      const res: GridPos[] = [];
+      if (t1 && (t1.type === 'metal_vein' || t1.type === 'rock')) res.push({ x: t1.x, y: t1.y });
+      if (t2 && (t2.type === 'metal_vein' || t2.type === 'rock')) res.push({ x: t2.x, y: t2.y });
+      return res;
+    }
+    if (this.tutorialStep === 'cable') {
+      return [
+        { x: CORE_POS.x - 2, y: CORE_POS.y },
+        { x: CORE_POS.x - 2, y: CORE_POS.y - 1 },
+      ];
+    }
+    if (this.tutorialStep === 'laser') {
+      return [{ x: CORE_POS.x - 1, y: CORE_POS.y - 1 }];
+    }
+    if (this.tutorialStep === 'relay') {
+      return [{ x: CORE_POS.x + 1, y: CORE_POS.y }];
+    }
+    return [];
+  }
+
   private addMetal(amount: number, x?: number, y?: number, label?: string): void {
     this.metal += amount;
     if (x !== undefined && y !== undefined) {
@@ -191,8 +285,8 @@ export class GameEngine {
         y,
         text: label ?? `+${amount}`,
         color: COLORS.veinGold,
-        life: 0.9,
-        maxLife: 0.9,
+        life: 0.95,
+        maxLife: 0.95,
       });
     }
   }
@@ -208,12 +302,35 @@ export class GameEngine {
     this.emitHud();
   }
 
+  private handleCameraKeys(dt: number): void {
+    const panSpeed = 360 * dt;
+    let moved = false;
+    if (this.keysHeld.has('arrowleft') || this.keysHeld.has('a')) {
+      this.renderer.panBy(panSpeed, 0);
+      moved = true;
+    }
+    if (this.keysHeld.has('arrowright') || this.keysHeld.has('d')) {
+      this.renderer.panBy(-panSpeed, 0);
+      moved = true;
+    }
+    if (this.keysHeld.has('arrowup') || this.keysHeld.has('w')) {
+      this.renderer.panBy(0, panSpeed);
+      moved = true;
+    }
+    if (this.keysHeld.has('arrowdown') || this.keysHeld.has('s')) {
+      this.renderer.panBy(0, -panSpeed);
+      moved = true;
+    }
+    if (moved) {
+      this.hoverTile = null;
+    }
+  }
+
   private tick(rawDt: number): void {
     if (!this.paused && !this.gameOver && !this.victory) {
       const dt = rawDt * this.speed;
       this.simTime += dt;
 
-      // Wave scheduling & prep timer
       if (this.waveActive) {
         this.waveElapsed += dt;
         while (
@@ -227,18 +344,19 @@ export class GameEngine {
 
         if (this.waveSchedule.length === 0 && this.enemies.length === 0) {
           this.waveActive = false;
-          // Wave clear bonus
-          const clearBonus = 25 + this.wave * 8;
+          const clearBonus = 30 + this.wave * 10;
           this.addMetal(clearBonus);
           if (!this.endlessMode && this.wave >= VICTORY_WAVE) {
             this.victory = true;
             this.paused = true;
           } else {
             this.prepTimer = PREP_TIME_SECONDS;
+            this.recomputePreviewPaths();
           }
           this.emitHud();
         }
-      } else {
+      } else if (!this.waitingFirstWave) {
+        // Countdown only runs AFTER Wave 1 has started; before Wave 1, player has unlimited prep time!
         this.prepTimer -= dt;
         if (this.prepTimer <= 0) {
           this.startNextWave();
@@ -272,6 +390,7 @@ export class GameEngine {
       if (this.powerDirty) {
         this.powerDirty = false;
         this.powerSummary = recalculatePowerGrid(this.grid);
+        this.recomputePreviewPaths();
       }
     }
 
@@ -297,18 +416,41 @@ export class GameEngine {
       hoverTile: this.hoverTile,
       activeTool: this.activeTool,
       metal: this.metal,
+      tutorialStep: this.tutorialStep,
+      tutorialTargets: this.getTutorialTargets(),
+      previewPaths: this.previewPaths,
+      showPreviewPaths: !this.waveActive,
     });
   }
 
   private bindCanvasEvents(canvas: HTMLCanvasElement): void {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+    // Mouse wheel zoom
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.14 : -0.14;
+        this.renderer.setZoom(this.renderer.zoom + delta);
+        this.emitHud();
+      },
+      { passive: false }
+    );
+
     canvas.addEventListener('pointerdown', (e) => {
+      // Middle-click or Shift+left-click pans the camera
+      if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
+        this.isPanning = true;
+        this.panLastX = e.clientX;
+        this.panLastY = e.clientY;
+        return;
+      }
+
       const pos = this.renderer.screenToTile(e.clientX, e.clientY);
       this.hoverTile = pos;
       if (!pos) return;
 
-      // Right-click: toggle relay if hovering one, unmark dig rock, or switch to select
       if (e.button === 2) {
         const tile = this.grid.getTile(pos.x, pos.y);
         if (tile?.building?.type === 'relay' && !tile.building.broken) {
@@ -328,13 +470,19 @@ export class GameEngine {
     });
 
     canvas.addEventListener('pointermove', (e) => {
+      if (this.isPanning) {
+        this.renderer.panBy(e.clientX - this.panLastX, e.clientY - this.panLastY);
+        this.panLastX = e.clientX;
+        this.panLastY = e.clientY;
+        return;
+      }
+
       const pos = this.renderer.screenToTile(e.clientX, e.clientY);
       this.hoverTile = pos;
       if (!this.pointerDown || !pos) return;
       const key = `${pos.x},${pos.y}`;
       if (key === this.lastDragKey) return;
       this.lastDragKey = key;
-      // Allow drag painting for dig, cable, bulkhead, demolish
       if (
         this.activeTool === 'dig' ||
         this.activeTool === 'cable' ||
@@ -347,6 +495,7 @@ export class GameEngine {
 
     window.addEventListener('pointerup', () => {
       this.pointerDown = false;
+      this.isPanning = false;
       this.lastDragKey = '';
     });
 
@@ -369,6 +518,9 @@ export class GameEngine {
       life: 0.75,
       maxLife: 0.75,
     });
+    if (this.tutorialStep === 'relay') {
+      this.tutorialStep = 'launch';
+    }
     this.emitHud();
   }
 
@@ -377,7 +529,7 @@ export class GameEngine {
     const tile = this.grid.getTile(x, y);
     if (!tile) return;
 
-    // Clicking an existing Relay with Select or Relay tool toggles it immediately (even mid-wave!)
+    // Clicking an existing Relay toggles it immediately
     if (
       !isDrag &&
       tile.building?.type === 'relay' &&
@@ -388,15 +540,18 @@ export class GameEngine {
       return;
     }
 
-    if (this.activeTool === 'select') {
-      return;
-    }
+    if (this.activeTool === 'select') return;
 
     if (this.activeTool === 'dig') {
       if (tile.type === 'rock' || tile.type === 'metal_vein') {
         if (!tile.markedForDig) {
           tile.markedForDig = true;
           this.sound.playSwitch(true);
+          if (this.tutorialStep === 'dig') {
+            this.tutorialStep = 'cable';
+            this.activeTool = 'cable';
+          }
+          this.emitHud();
         } else if (!isDrag) {
           tile.markedForDig = false;
           this.sound.playSwitch(false);
@@ -414,12 +569,12 @@ export class GameEngine {
         this.addMetal(refund, x + 0.5, y + 0.3, `+${refund} M`);
         spawnParticles(this.particles, x + 0.5, y + 0.5, '#94a3b8', 8, 2.0, 2.2, 0.35);
         this.powerSummary = recalculatePowerGrid(this.grid);
+        this.recomputePreviewPaths();
         this.emitHud();
       }
       return;
     }
 
-    // Building placement
     const bType = this.activeTool;
     const spec = BUILDING_SPECS[bType];
     if (!this.grid.canPlaceBuilding(x, y, bType)) return;
@@ -437,7 +592,6 @@ export class GameEngine {
       return;
     }
 
-    // If upgrading a cable directly into a relay, refund cable cost partially
     if (tile.building?.type === 'cable' && bType === 'relay') {
       this.metal += Math.floor(BUILDING_SPECS.cable.cost * 0.5);
     }
@@ -448,7 +602,82 @@ export class GameEngine {
       this.sound.playBuild();
       spawnParticles(this.particles, x + 0.5, y + 0.5, COLORS.powerActive, 6, 1.8, 2, 0.3);
       this.powerSummary = recalculatePowerGrid(this.grid);
+      this.recomputePreviewPaths();
+
+      // Advance interactive tutorial naturally
+      if (this.tutorialStep === 'cable' && bType === 'cable') {
+        this.tutCablesPlaced++;
+        if (this.tutCablesPlaced >= 2) {
+          this.tutorialStep = 'laser';
+          this.activeTool = 'laser';
+        }
+      } else if (this.tutorialStep === 'laser' && (bType === 'laser' || bType === 'tesla')) {
+        this.tutorialStep = 'relay';
+        this.activeTool = 'relay';
+      } else if (this.tutorialStep === 'relay' && bType === 'relay') {
+        this.tutorialStep = 'launch';
+      }
+
       this.emitHud();
+    }
+  }
+
+  private getHoverInfo(): string {
+    if (!this.hoverTile) return 'Muovi il cursore sulla mappa · Rotella per Zoom · WASD/Shift+Trascina per spostare';
+    const tile = this.grid.getTile(this.hoverTile.x, this.hoverTile.y);
+    if (!tile) return '';
+
+    if (tile.type === 'core') {
+      return `Nucleo Centrale — ${Math.ceil(this.coreHp)}/${CORE_MAX_HP} HP · Genera 60 MW`;
+    }
+    if (tile.type === 'breach') {
+      return 'Breccia Nemica — Da qui arrivano le ondate!';
+    }
+    if (tile.type === 'metal_vein') {
+      return tile.markedForDig
+        ? 'Vena di Metallo (+55 M) — Marcata: un Drone la scaverà a breve'
+        : 'Vena di Metallo (+55 M) — Usa [1] Scava per estrarre molto Metallo';
+    }
+    if (tile.type === 'rock') {
+      return tile.markedForDig
+        ? 'Roccia (+16 M) — Marcata per scavo'
+        : 'Roccia (+16 M) — Usa [1] Scava per aprire nuovi corridoi';
+    }
+    if (tile.building) {
+      const b = tile.building;
+      const spec = BUILDING_SPECS[b.type];
+      if (b.broken) return `${spec.name} — GUASTO! I Droni lo ripareranno automaticamente`;
+      if (b.type === 'relay') {
+        return `Interruttore Relay (${b.relayClosed ? 'ACCESO' : 'SPENTO'}) — Clicca o Tasto Dx per commutare`;
+      }
+      if (b.type === 'laser' || b.type === 'tesla') {
+        const st =
+          b.powerState === 'powered'
+            ? 'ALIMENTATA'
+            : b.powerState === 'overload'
+            ? 'SOVRACCARICO (Blackout!)'
+            : 'SENZA CORRENTE (collega un cavo)';
+        return `${spec.name} — ${st} · ${Math.ceil(b.hp)}/${b.maxHp} HP`;
+      }
+      return `${spec.name} — ${Math.ceil(b.hp)}/${b.maxHp} HP`;
+    }
+    return 'Pavimento Bunker — Costruibile';
+  }
+
+  private getTutorialProgressLabel(): string {
+    switch (this.tutorialStep) {
+      case 'dig':
+        return '1/5';
+      case 'cable':
+        return `2/5 (${this.tutCablesPlaced}/2)`;
+      case 'laser':
+        return '3/5';
+      case 'relay':
+        return '4/5';
+      case 'launch':
+        return '5/5';
+      default:
+        return '';
     }
   }
 
@@ -463,7 +692,7 @@ export class GameEngine {
     if (repair > 0) parts.push(`${repair} rip`);
     if (dig > 0) parts.push(`${dig} scav`);
     const idle = this.drones.length - repair - dig;
-    if (idle > 0) parts.push(`${idle} idle`);
+    if (idle > 0) parts.push(`${idle} pronti`);
     return parts.join(' · ');
   }
 
@@ -479,6 +708,7 @@ export class GameEngine {
       coreMaxHp: CORE_MAX_HP,
       wave: this.wave,
       waveActive: this.waveActive,
+      waitingFirstWave: this.waitingFirstWave,
       prepTimer: Math.max(0, Math.ceil(this.prepTimer)),
       enemiesRemaining: this.enemies.length + this.waveSchedule.length,
       paused: this.paused,
@@ -489,6 +719,10 @@ export class GameEngine {
       gameOver: this.gameOver,
       victory: this.victory,
       kills: this.kills,
+      tutorialStep: this.tutorialStep,
+      tutorialProgress: this.getTutorialProgressLabel(),
+      hoverInfo: this.getHoverInfo(),
+      zoomPercent: Math.round(this.renderer.zoom * 100),
     });
   }
 }

@@ -94,21 +94,37 @@ export function createJaggedArc(
  */
 export function buildWaveSchedule(wave: number, breachCount: number): WaveSpawnEntry[] {
   const entries: WaveSpawnEntry[] = [];
-  const baseCount = 5 + Math.floor(wave * 2.6);
-  const activeBreaches = wave === 1 ? 1 : wave === 2 ? 2 : breachCount;
+  if (wave === 1) {
+    // Gentle introductory wave: 4 Infiltrators from West breach only
+    for (let i = 0; i < 4; i++) {
+      entries.push({ type: 'infiltrator', breachIndex: 0, delay: 0.6 + i * 1.8 });
+    }
+    return entries;
+  }
+  if (wave === 2) {
+    // Wave 2: introduces 1 Saboteur + 5 Infiltrators across 2 breaches
+    const seq: EnemyType[] = ['infiltrator', 'infiltrator', 'saboteur', 'infiltrator', 'infiltrator', 'saboteur'];
+    seq.forEach((type, i) => {
+      entries.push({ type, breachIndex: i % Math.min(2, breachCount), delay: 0.6 + i * 1.45 });
+    });
+    return entries;
+  }
 
-  let t = 0.4;
+  const baseCount = 5 + Math.floor(wave * 2.3);
+  const activeBreaches = Math.min(breachCount, wave >= 3 ? breachCount : 2);
+
+  let t = 0.5;
   for (let i = 0; i < baseCount; i++) {
     let type: EnemyType = 'infiltrator';
     const r = Math.random();
-    if (wave >= 3 && r < Math.min(0.32, 0.14 + wave * 0.02)) {
+    if (wave >= 3 && r < Math.min(0.3, 0.12 + wave * 0.02)) {
       type = 'driller';
-    } else if (wave >= 2 && r < Math.min(0.62, 0.34 + wave * 0.03)) {
+    } else if (r < Math.min(0.58, 0.3 + wave * 0.03)) {
       type = 'saboteur';
     }
     const breachIndex = i % activeBreaches;
     entries.push({ type, breachIndex, delay: t });
-    const interval = Math.max(0.45, 1.35 - wave * 0.06) * (0.75 + Math.random() * 0.5);
+    const interval = Math.max(0.5, 1.4 - wave * 0.055) * (0.8 + Math.random() * 0.4);
     t += interval;
   }
 
