@@ -259,6 +259,43 @@ body {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(6px);
   z-index: 20;
+  transition: border-color 0.25s, box-shadow 0.25s, transform 0.2s;
+}
+
+.tutorial-card.tut-flash {
+  border-color: var(--green);
+  border-left-color: var(--green);
+  box-shadow: 0 0 22px rgba(34, 197, 94, 0.45);
+  transform: scale(1.02);
+}
+
+.tut-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.tut-seg {
+  height: 4px;
+  border-radius: 2px;
+  background: #233243;
+  transition: background 0.25s;
+}
+
+.tut-seg.done {
+  background: var(--green);
+}
+
+.tut-seg.active {
+  background: var(--cyan);
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.7);
+}
+
+.btn-icon.confirm {
+  background: rgba(255, 61, 90, 0.22);
+  border-color: var(--crimson);
+  color: #fecdd3;
 }
 
 .tutorial-top {

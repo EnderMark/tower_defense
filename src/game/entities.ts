@@ -91,42 +91,53 @@ export function createJaggedArc(
 }
 
 /**
- * Generates a progressive wave spawn schedule across the 3 breaches.
+ * 100% deterministic progressive wave schedule across the 3 breaches.
+ * Every run has identical enemy compositions, breach assignments, and timings.
  */
 export function buildWaveSchedule(wave: number, breachCount: number): WaveSpawnEntry[] {
   const entries: WaveSpawnEntry[] = [];
-  if (wave === 1) {
-    // Gentle introductory wave: 4 Infiltrators from West breach only
-    for (let i = 0; i < 4; i++) {
-      entries.push({ type: 'infiltrator', breachIndex: 0, delay: 0.6 + i * 1.8 });
-    }
-    return entries;
-  }
-  if (wave === 2) {
-    // Wave 2: introduces 1 Saboteur + 5 Infiltrators across 2 breaches
-    const seq: EnemyType[] = ['infiltrator', 'infiltrator', 'saboteur', 'infiltrator', 'infiltrator', 'saboteur'];
-    seq.forEach((type, i) => {
-      entries.push({ type, breachIndex: i % Math.min(2, breachCount), delay: 0.6 + i * 1.45 });
+  const curated: Record<number, { enemies: EnemyType[]; breaches: number; interval: number }> = {
+    1: { enemies: ['infiltrator', 'infiltrator', 'infiltrator', 'infiltrator'], breaches: 1, interval: 1.75 },
+    2: { enemies: ['infiltrator', 'infiltrator', 'saboteur', 'infiltrator', 'infiltrator', 'saboteur'], breaches: 2, interval: 1.45 },
+    3: { enemies: ['infiltrator', 'saboteur', 'driller', 'infiltrator', 'infiltrator', 'saboteur', 'infiltrator'], breaches: 2, interval: 1.3 },
+    4: { enemies: ['infiltrator', 'infiltrator', 'saboteur', 'driller', 'infiltrator', 'saboteur', 'infiltrator', 'driller', 'infiltrator'], breaches: 3, interval: 1.2 },
+    5: { enemies: ['saboteur', 'infiltrator', 'driller', 'infiltrator', 'saboteur', 'infiltrator', 'driller', 'saboteur', 'infiltrator', 'infiltrator'], breaches: 3, interval: 1.1 },
+    6: { enemies: ['driller', 'infiltrator', 'saboteur', 'infiltrator', 'driller', 'saboteur', 'infiltrator', 'infiltrator', 'driller', 'saboteur', 'infiltrator', 'infiltrator'], breaches: 3, interval: 1.0 },
+  };
+
+  if (curated[wave]) {
+    const def = curated[wave];
+    const activeBreaches = Math.min(def.breaches, breachCount);
+    def.enemies.forEach((type, i) => {
+      entries.push({
+        type,
+        breachIndex: i % activeBreaches,
+        delay: 0.5 + i * def.interval,
+      });
     });
     return entries;
   }
 
-  const baseCount = 5 + Math.floor(wave * 2.3);
-  const activeBreaches = Math.min(breachCount, wave >= 3 ? breachCount : 2);
+  // Deterministic formula for Waves 7..12 and Endless (13+)
+  const totalCount = 10 + Math.floor(wave * 1.8);
+  const interval = Math.max(0.48, 1.15 - wave * 0.045);
+  const pattern: EnemyType[] = [
+    'infiltrator',
+    'saboteur',
+    'infiltrator',
+    'driller',
+    'saboteur',
+    'infiltrator',
+    'driller',
+  ];
 
-  let t = 0.5;
-  for (let i = 0; i < baseCount; i++) {
-    let type: EnemyType = 'infiltrator';
-    const r = Math.random();
-    if (wave >= 3 && r < Math.min(0.3, 0.12 + wave * 0.02)) {
-      type = 'driller';
-    } else if (r < Math.min(0.58, 0.3 + wave * 0.03)) {
-      type = 'saboteur';
-    }
-    const breachIndex = i % activeBreaches;
-    entries.push({ type, breachIndex, delay: t });
-    const interval = Math.max(0.5, 1.4 - wave * 0.055) * (0.8 + Math.random() * 0.4);
-    t += interval;
+  for (let i = 0; i < totalCount; i++) {
+    const type = pattern[(i + wave) % pattern.length];
+    entries.push({
+      type,
+      breachIndex: i % breachCount,
+      delay: 0.5 + i * interval,
+    });
   }
 
   return entries;

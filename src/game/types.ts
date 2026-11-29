@@ -183,6 +183,7 @@ export interface HudSnapshot {
   kills: number;
   tutorialStep: TutorialStep;
   tutorialProgress: string;
+  tutorialCompletedCount: number;
   hoverInfo: string;
   zoomPercent: number;
   markedDigCount: number;

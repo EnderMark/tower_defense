@@ -15,6 +15,7 @@ const btnWave = document.getElementById('btn-wave') as HTMLButtonElement;
 const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
 const btnSpeed = document.getElementById('btn-speed') as HTMLButtonElement;
 const btnAudio = document.getElementById('btn-audio') as HTMLButtonElement;
+const btnReset = document.getElementById('btn-reset') as HTMLButtonElement;
 const btnHelp = document.getElementById('btn-help') as HTMLButtonElement;
 const alertBanner = document.getElementById('alert-banner')!;
 
@@ -28,6 +29,7 @@ const btnZoomReset = document.getElementById('btn-zoom-reset')!;
 
 const tutorialCard = document.getElementById('tutorial-card')!;
 const tutStepNum = document.getElementById('tut-step-num')!;
+const tutStepsEl = document.getElementById('tut-steps')!;
 const tutTitle = document.getElementById('tut-title')!;
 const tutDesc = document.getElementById('tut-desc')!;
 const btnSkipTut = document.getElementById('btn-skip-tut')!;
@@ -89,7 +91,10 @@ function toolToCategory(tool: ToolType): DockCategory {
 
 let lastPowerTool: ToolType = 'cable';
 let lastDefenseTool: ToolType = 'laser';
+let subBarOpen = false;
+let currentActiveCat: DockCategory = 'dig';
 let lastRenderedSubKey = '';
+let lastTutCompletedCount = 0;
 
 const mainButtons = new Map<DockCategory, HTMLButtonElement>();
 
@@ -121,7 +126,7 @@ function renderSubBar(
   onSelectTool: (t: ToolType) => void,
   onClearDig: () => void
 ): void {
-  const key = `${cat}|${activeTool}|${markedDigCount}|${tutTool ?? ''}|${Math.floor(metal / 5)}`;
+  const key = `${cat}|${subBarOpen}|${activeTool}|${markedDigCount}|${tutTool ?? ''}|${Math.floor(metal / 5)}`;
   if (key === lastRenderedSubKey) return;
   lastRenderedSubKey = key;
 
@@ -140,7 +145,7 @@ function renderSubBar(
     return;
   }
 
-  if (cat === 'demolish') {
+  if (cat === 'demolish' || !subBarOpen) {
     subBarEl.classList.add('hidden');
     return;
   }
@@ -173,6 +178,16 @@ function renderSubBar(
   }
 }
 
+function updateTutorialSegments(step: TutorialStep): void {
+  const order: TutorialStep[] = ['dig', 'cable', 'laser', 'launch'];
+  const idx = order.indexOf(step);
+  const segs = tutStepsEl.querySelectorAll('.tut-seg');
+  segs.forEach((seg, i) => {
+    seg.classList.toggle('done', idx === -1 || i < idx);
+    seg.classList.toggle('active', i === idx);
+  });
+}
+
 function syncHud(snap: HudSnapshot): void {
   hudMetal.textContent = `${snap.metal}`;
 
@@ -195,7 +210,7 @@ function syncHud(snap: HudSnapshot): void {
     ? `ONDATA ${snap.wave} (${snap.enemiesRemaining})`
     : snap.waitingFirstWave
     ? `AVVIA ONDATA 1`
-    : `ONDATA ${snap.wave + 1} (${snap.prepTimer}s)`;
+    : `AVVIA ONDATA ${snap.wave + 1} (${snap.prepTimer}s)`;
   btnWave.disabled = snap.waveActive;
   if (btnWave.textContent !== nextWaveLabel) {
     btnWave.textContent = nextWaveLabel;
@@ -208,14 +223,23 @@ function syncHud(snap: HudSnapshot): void {
   btnAudio.textContent = snap.muted ? '🔇' : '🔊';
   btnAudio.classList.toggle('active', !snap.muted);
 
-  // Track last selected tool in each category
-  if (snap.activeTool === 'cable' || snap.activeTool === 'relay' || snap.activeTool === 'generator') {
+  if (snap.activeTool === 'cable' || snap.activeTool === 'generator') {
     lastPowerTool = snap.activeTool;
   } else if (snap.activeTool === 'laser' || snap.activeTool === 'tesla' || snap.activeTool === 'bulkhead') {
     lastDefenseTool = snap.activeTool;
   }
 
-  // Tutorial card
+  // Trigger celebratory green flash on tutorial card when advancing a step
+  if (snap.tutorialCompletedCount > lastTutCompletedCount) {
+    lastTutCompletedCount = snap.tutorialCompletedCount;
+    tutorialCard.classList.remove('tut-flash');
+    void tutorialCard.offsetWidth;
+    tutorialCard.classList.add('tut-flash');
+    window.setTimeout(() => tutorialCard.classList.remove('tut-flash'), 650);
+  } else if (snap.tutorialCompletedCount < lastTutCompletedCount) {
+    lastTutCompletedCount = snap.tutorialCompletedCount;
+  }
+
   let tutHighlightTool: ToolType | undefined;
   let tutHighlightWave = false;
   if (snap.tutorialStep !== 'done') {
@@ -224,6 +248,7 @@ function syncHud(snap: HudSnapshot): void {
     tutStepNum.textContent = snap.tutorialProgress;
     tutTitle.textContent = info.title;
     tutDesc.innerHTML = info.desc;
+    updateTutorialSegments(snap.tutorialStep);
     tutHighlightTool = info.highlightTool;
     tutHighlightWave = Boolean(info.highlightWave);
   } else {
@@ -234,7 +259,7 @@ function syncHud(snap: HudSnapshot): void {
   // Alert banner
   const alerts: string[] = [];
   if (snap.overloadedCount > 0) {
-    alerts.push(`⚠ SOVRACCARICO: ${snap.overloadedCount} TORR${snap.overloadedCount === 1 ? 'E' : 'I'} IN BLACKOUT`);
+    alerts.push(`⚠ SOVRACCARICO: ${snap.overloadedCount} TORR${snap.overloadedCount === 1 ? 'E' : 'I'} IN BLACKOUT — COSTRUISCI UN GENERATORE`);
   }
   if (snap.brokenCableCount > 0) {
     alerts.push(`⚡ ${snap.brokenCableCount} CAV${snap.brokenCableCount === 1 ? 'O' : 'I'} TAGLIAT${snap.brokenCableCount === 1 ? 'O' : 'I'} — DRONI IN RIPARAZIONE`);
@@ -246,8 +271,11 @@ function syncHud(snap: HudSnapshot): void {
     alertBanner.classList.add('hidden');
   }
 
-  // Update 4-tab main dock & contextual 3-item sub-bar
   const activeCat = toolToCategory(snap.activeTool);
+  if (activeCat !== currentActiveCat) {
+    currentActiveCat = activeCat;
+    subBarOpen = activeCat === 'power' || activeCat === 'defense';
+  }
   const tutCat = tutHighlightTool ? toolToCategory(tutHighlightTool) : undefined;
 
   for (const [cat, btn] of mainButtons.entries()) {
@@ -269,7 +297,6 @@ function syncHud(snap: HudSnapshot): void {
 
   toolDescEl.textContent = snap.hoverInfo;
 
-  // Game Over / Victory modal
   if (snap.gameOver || snap.victory) {
     endModal.classList.remove('hidden');
     modalCard.classList.toggle('victory', snap.victory);
@@ -288,10 +315,47 @@ function syncHud(snap: HudSnapshot): void {
 const engine = new GameEngine(canvas, syncHud);
 
 buildMainDock((cat) => {
-  if (cat === 'dig') engine.setTool('dig');
-  else if (cat === 'power') engine.setTool(lastPowerTool);
-  else if (cat === 'defense') engine.setTool(lastDefenseTool);
-  else if (cat === 'demolish') engine.setTool('demolish');
+  if (cat === 'power' || cat === 'defense') {
+    if (currentActiveCat === cat) {
+      // Second click on the same menu toggles it closed/open!
+      subBarOpen = !subBarOpen;
+      lastRenderedSubKey = '';
+      engine.setTool(cat === 'power' ? lastPowerTool : lastDefenseTool);
+      return;
+    }
+    subBarOpen = true;
+    engine.setTool(cat === 'power' ? lastPowerTool : lastDefenseTool);
+  } else if (cat === 'dig') {
+    subBarOpen = false;
+    engine.setTool('dig');
+  } else if (cat === 'demolish') {
+    subBarOpen = false;
+    engine.setTool('demolish');
+  }
+});
+
+// 2-tap Reset Game button to avoid accidental resets
+let resetArmed = false;
+let resetTimer = 0;
+btnReset.addEventListener('click', () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    btnReset.textContent = '↻?';
+    btnReset.classList.add('confirm');
+    window.clearTimeout(resetTimer);
+    resetTimer = window.setTimeout(() => {
+      resetArmed = false;
+      btnReset.textContent = '↻';
+      btnReset.classList.remove('confirm');
+    }, 3000);
+  } else {
+    resetArmed = false;
+    window.clearTimeout(resetTimer);
+    btnReset.textContent = '↻';
+    btnReset.classList.remove('confirm');
+    subBarOpen = false;
+    engine.resetGame(false);
+  }
 });
 
 btnWave.addEventListener('click', () => engine.launchWaveNow());

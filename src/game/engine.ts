@@ -74,6 +74,7 @@ export class GameEngine {
   // Interactive tutorial state
   private tutorialStep: TutorialStep = 'dig';
   private tutCablesPlaced = 0;
+  private tutorialCompletedCount = 0;
 
   private activeTool: ToolType = 'dig';
   private hoverTile: GridPos | null = null;
@@ -172,14 +173,39 @@ export class GameEngine {
 
   public skipTutorial(): void {
     this.tutorialStep = 'done';
+    if (this.wave === 0) {
+      this.waitingFirstWave = false;
+      this.prepTimer = PREP_TIME_SECONDS;
+    }
     this.emitHud();
   }
 
   public restartTutorial(): void {
     this.tutorialStep = 'dig';
     this.tutCablesPlaced = 0;
+    this.tutorialCompletedCount = 0;
     this.activeTool = 'dig';
     this.emitHud();
+  }
+
+  private advanceTutorial(next: TutorialStep, fx?: number, fy?: number): void {
+    this.tutorialStep = next;
+    this.tutorialCompletedCount++;
+    this.sound.playTutorialStep();
+    if (next === 'launch' && this.wave === 0) {
+      this.waitingFirstWave = false;
+      this.prepTimer = PREP_TIME_SECONDS;
+    }
+    if (fx !== undefined && fy !== undefined) {
+      this.floatingTexts.push({
+        x: fx,
+        y: fy - 0.35,
+        text: '✓ STEP COMPLETATO!',
+        color: '#22c55e',
+        life: 1.15,
+        maxLife: 1.15,
+      });
+    }
   }
 
   public zoomIn(): void {
@@ -241,13 +267,17 @@ export class GameEngine {
 
   public launchWaveNow(): void {
     if (this.gameOver || this.victory || this.waveActive) return;
+    if (this.paused) {
+      this.paused = false;
+    }
     if (!this.waitingFirstWave && this.wave > 0) {
       const bonus = Math.floor(this.prepTimer * 1.1);
       if (bonus > 0) this.addMetal(bonus);
     }
     this.waitingFirstWave = false;
-    if (this.tutorialStep === 'launch') {
+    if (this.tutorialStep !== 'done') {
       this.tutorialStep = 'done';
+      this.tutorialCompletedCount++;
     }
     this.startNextWave();
   }
@@ -605,8 +635,8 @@ export class GameEngine {
           tile.markedForDig = true;
           this.sound.playSwitch(true);
           if (this.tutorialStep === 'dig') {
-            this.tutorialStep = 'cable';
             this.activeTool = 'cable';
+            this.advanceTutorial('cable', x + 0.5, y + 0.5);
           }
           this.emitHud();
         } else if (!wantMark && tile.markedForDig) {
@@ -662,15 +692,15 @@ export class GameEngine {
       this.powerSummary = recalculatePowerGrid(this.grid);
       this.recomputePreviewPaths();
 
-      // Advance interactive tutorial naturally
+      // Advance interactive tutorial naturally with celebratory feedback
       if (this.tutorialStep === 'cable' && bType === 'cable') {
         this.tutCablesPlaced++;
         if (this.tutCablesPlaced >= 2) {
-          this.tutorialStep = 'laser';
           this.activeTool = 'laser';
+          this.advanceTutorial('laser', x + 0.5, y + 0.5);
         }
       } else if (this.tutorialStep === 'laser' && (bType === 'laser' || bType === 'tesla')) {
-        this.tutorialStep = 'launch';
+        this.advanceTutorial('launch', x + 0.5, y + 0.5);
       }
 
       this.emitHud();
@@ -771,6 +801,7 @@ export class GameEngine {
       kills: this.kills,
       tutorialStep: this.tutorialStep,
       tutorialProgress: this.getTutorialProgressLabel(),
+      tutorialCompletedCount: this.tutorialCompletedCount,
       hoverInfo: this.getHoverInfo(),
       zoomPercent: Math.round(this.renderer.zoom * 100),
       markedDigCount: this.countMarkedDigTiles(),
