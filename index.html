@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GRIDFALL — Bunker Sci-Fi Tower Defense</title>
+    <meta
+      name="description"
+      content="GRIDFALL: Difendi il Nucleo sotterraneo, scava vene di metallo, costruisci una rete elettrica fisica e gestisci i blackout in tempo reale."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rajdhani:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- TOP TACTICAL HUD -->
+      <header class="hud-top">
+        <div class="hud-brand">
+          <h1>GRIDFALL</h1>
+          <span class="hud-sub">SECTOR-09</span>
+        </div>
+
+        <div class="hud-metrics">
+          <div class="metric" title="Metallo disponibile">
+            <span class="metric-label">METALLO</span>
+            <span class="metric-value metal" id="hud-metal">160</span>
+          </div>
+
+          <div class="metric" id="metric-power" title="Energia Usata / Prodotta (MW)">
+            <span class="metric-label">ENERGIA</span>
+            <span class="metric-value power" id="hud-power">0 / 60 MW</span>
+          </div>
+
+          <div class="metric" title="Integrità del Nucleo Centrale">
+            <span class="metric-label">CORE HP</span>
+            <div class="core-bar-wrap">
+              <div class="core-bar-fill" id="hud-core-bar"></div>
+              <span class="core-bar-text" id="hud-core-text">500 / 500</span>
+            </div>
+          </div>
+
+          <div class="metric" title="Ondata corrente">
+            <span class="metric-label">ONDATA</span>
+            <span class="metric-value wave" id="hud-wave">0 / 12</span>
+          </div>
+
+          <div class="metric drones-metric" title="Stato dei 3 Droni Operai Autonomi">
+            <span class="metric-label">DRONI</span>
+            <span class="metric-value drones" id="hud-drones">3 idle</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-wave" class="btn btn-wave" title="Avvia subito la prossima ondata">
+            AVVIA ONDATA <span id="hud-prep-timer">(22s)</span>
+          </button>
+
+          <div class="btn-group">
+            <button id="btn-pause" class="btn btn-icon" title="Pausa [Spazio]">⏸</button>
+            <button id="btn-speed-1" class="btn btn-icon active" title="Velocità 1x">1x</button>
+            <button id="btn-speed-2" class="btn btn-icon" title="Velocità 2x">2x</button>
+            <button id="btn-audio" class="btn btn-icon" title="Audio On/Off">🔊</button>
+            <button id="btn-help" class="btn btn-icon" title="Mostra comandi">?</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ALERT BANNER (Overload / Cut Cable) -->
+      <div id="alert-banner" class="alert-banner hidden"></div>
+
+      <!-- MAIN CANVAS VIEWPORT -->
+      <main class="viewport">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- COMPACT CLOSABLE BRIEFING OVERLAY -->
+        <aside id="briefing-overlay" class="briefing-card">
+          <div class="briefing-header">
+            <span>PROTOCOLLO DIFESA BUNKER</span>
+            <button id="btn-close-briefing" class="btn-close" aria-label="Chiudi">✕</button>
+          </div>
+          <ul class="briefing-list">
+            <li><strong>[1] Scava</strong> roccia e vene dorate per estrarre Metallo e aprire corridoi.</li>
+            <li><strong>[2] Cavi &amp; [3] Relay:</strong> collega le torri al Core o ai Generatori; clicca un Relay per deviare energia.</li>
+            <li><strong>[4-7] Difese:</strong> piazza Laser, Tesla, Generatori (+40 MW) e Paratie per creare labirinti.</li>
+            <li><strong>Droni Autonomi:</strong> riparano cavi tagliati dai Sabotatori (priorità 1) e scavano le celle marcate.</li>
+          </ul>
+          <div class="briefing-footer">
+            <span>Tasti: <code>1-8</code> Strumenti · <code>0/Esc</code> Seleziona/Relay · <code>Spazio</code> Pausa · <code>Tasto Dx</code> Commuta Relay</span>
+            <button id="btn-start-briefing" class="btn btn-primary">INIZIA</button>
+          </div>
+        </aside>
+
+        <!-- GAME OVER / VICTORY MODAL -->
+        <div id="end-modal" class="modal-backdrop hidden">
+          <div class="modal-card">
+            <h2 id="end-title">NUCLEO DISTRUTTO</h2>
+            <p id="end-subtitle">La rete elettrica è collassata.</p>
+            <div class="end-stats">
+              <div><span>Ondata raggiunta</span><strong id="end-wave">0</strong></div>
+              <div><span>Nemici eliminati</span><strong id="end-kills">0</strong></div>
+            </div>
+            <div class="modal-actions">
+              <button id="btn-endless" class="btn btn-primary hidden">CONTINUA (ENDLESS)</button>
+              <button id="btn-restart" class="btn btn-wave">NUOVA PARTITA</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- BOTTOM BUILD TOOLBAR (1-8 + Select) -->
+      <footer class="hud-bottom">
+        <div class="tool-info-strip">
+          <span id="tool-desc">Clicca/trascina sulla roccia per marcarla ai droni operai.</span>
+        </div>
+        <div class="toolbar" id="toolbar"></div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
