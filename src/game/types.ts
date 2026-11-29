@@ -25,7 +25,6 @@ export type TutorialStep =
   | 'dig'
   | 'cable'
   | 'laser'
-  | 'relay'
   | 'launch'
   | 'done';
 

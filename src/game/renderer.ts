@@ -40,6 +40,8 @@ export interface RenderState {
   tutorialTargets: GridPos[];
   previewPaths: GridPos[][];
   showPreviewPaths: boolean;
+  shakeX: number;
+  shakeY: number;
 }
 
 export class GameRenderer {
@@ -157,7 +159,7 @@ export class GameRenderer {
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     ctx.save();
-    ctx.translate(ox, oy);
+    ctx.translate(ox + state.shakeX, oy + state.shakeY);
 
     // Outer metallic bunker frame
     ctx.fillStyle = '#090e14';
@@ -174,8 +176,9 @@ export class GameRenderer {
       this.drawThreatPaths(state, ts);
     }
 
-    // 3. Power Cables & Relays
+    // 3. Power Cables & Relays + Dynamic Ambient Glow
     this.drawCablesAndRelays(state, ts);
+    this.drawDynamicCableGlow(state, ts);
 
     // 4. Animated Cyan Energy Packets along BFS edges
     this.drawPowerFlowParticles(state, ts);
@@ -573,6 +576,39 @@ export class GameRenderer {
         }
       }
     }
+  }
+
+  private drawDynamicCableGlow(state: RenderState, ts: number): void {
+    const { ctx } = this;
+    const { grid, time } = state;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (let y = 0; y < grid.rows; y++) {
+      for (let x = 0; x < grid.cols; x++) {
+        const b = grid.tiles[y][x].building;
+        if (!b || b.broken || b.powerState !== 'powered') continue;
+        if (b.type !== 'cable' && b.type !== 'relay' && b.type !== 'generator') continue;
+
+        const cx = (x + 0.5) * ts;
+        const cy = (y + 0.5) * ts;
+        const wave = 0.78 + Math.sin(time * 4.2 - b.powerDist * 0.65) * 0.22;
+        const radius = b.type === 'generator' ? ts * 1.15 : ts * 0.85;
+        const alpha = (b.type === 'generator' ? 0.22 : 0.15) * wave;
+
+        const grad = ctx.createRadialGradient(cx, cy, ts * 0.05, cx, cy, radius);
+        grad.addColorStop(0, `rgba(0, 229, 255, ${alpha})`);
+        grad.addColorStop(0.5, `rgba(14, 165, 233, ${alpha * 0.45})`);
+        grad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
   }
 
   private drawPowerFlowParticles(state: RenderState, ts: number): void {

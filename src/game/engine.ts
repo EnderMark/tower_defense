@@ -91,6 +91,7 @@ export class GameEngine {
   private lastFrameTs = 0;
   private rafId = 0;
   private hudThrottle = 0;
+  private shakeIntensity = 0;
 
   private onHudUpdate: (snap: HudSnapshot) => void;
 
@@ -293,9 +294,6 @@ export class GameEngine {
     if (this.tutorialStep === 'laser') {
       return [{ x: CORE_POS.x - 1, y: CORE_POS.y - 1 }];
     }
-    if (this.tutorialStep === 'relay') {
-      return [{ x: CORE_POS.x + 1, y: CORE_POS.y }];
-    }
     return [];
   }
 
@@ -313,10 +311,15 @@ export class GameEngine {
     }
   }
 
+  private triggerShake(amount: number): void {
+    this.shakeIntensity = Math.min(10, Math.max(this.shakeIntensity, amount));
+  }
+
   private damageCore(amount: number): void {
     if (this.gameOver) return;
     this.coreHp = Math.max(0, this.coreHp - amount);
     this.sound.playCoreHit();
+    this.triggerShake(4.2);
     if (this.coreHp <= 0) {
       this.gameOver = true;
       this.paused = true;
@@ -402,6 +405,7 @@ export class GameEngine {
         onEnemyKilled: () => {
           this.kills++;
         },
+        triggerShake: (amt) => this.triggerShake(amt),
       };
 
       updateDrones(entityCtx, dt);
@@ -416,6 +420,10 @@ export class GameEngine {
       }
     }
 
+    if (this.shakeIntensity > 0) {
+      this.shakeIntensity = Math.max(0, this.shakeIntensity - rawDt * 24);
+    }
+
     this.hudThrottle += rawDt;
     if (this.hudThrottle >= 0.12) {
       this.hudThrottle = 0;
@@ -424,6 +432,15 @@ export class GameEngine {
   }
 
   private render(): void {
+    const shakeX =
+      this.shakeIntensity > 0.1
+        ? (Math.random() * 2 - 1) * this.shakeIntensity
+        : 0;
+    const shakeY =
+      this.shakeIntensity > 0.1
+        ? (Math.random() * 2 - 1) * this.shakeIntensity
+        : 0;
+
     this.renderer.render({
       grid: this.grid,
       powerSummary: this.powerSummary,
@@ -442,6 +459,8 @@ export class GameEngine {
       tutorialTargets: this.getTutorialTargets(),
       previewPaths: this.previewPaths,
       showPreviewPaths: !this.waveActive,
+      shakeX,
+      shakeY,
     });
   }
 
@@ -556,9 +575,6 @@ export class GameEngine {
       life: 0.75,
       maxLife: 0.75,
     });
-    if (this.tutorialStep === 'relay') {
-      this.tutorialStep = 'launch';
-    }
     this.emitHud();
   }
 
@@ -654,9 +670,6 @@ export class GameEngine {
           this.activeTool = 'laser';
         }
       } else if (this.tutorialStep === 'laser' && (bType === 'laser' || bType === 'tesla')) {
-        this.tutorialStep = 'relay';
-        this.activeTool = 'relay';
-      } else if (this.tutorialStep === 'relay' && bType === 'relay') {
         this.tutorialStep = 'launch';
       }
 
@@ -678,26 +691,23 @@ export class GameEngine {
     if (tile.type === 'metal_vein') {
       return tile.markedForDig
         ? 'Vena di Metallo (+55 M) — Marcata: un Drone la scaverà a breve'
-        : 'Vena di Metallo (+55 M) — Usa [1] Scava per estrarre molto Metallo';
+        : 'Vena di Metallo (+55 M) — Usa Scava per estrarre molto Metallo';
     }
     if (tile.type === 'rock') {
       return tile.markedForDig
         ? 'Roccia (+16 M) — Marcata per scavo'
-        : 'Roccia (+16 M) — Usa [1] Scava per aprire nuovi corridoi';
+        : 'Roccia (+16 M) — Usa Scava per aprire nuovi corridoi';
     }
     if (tile.building) {
       const b = tile.building;
       const spec = BUILDING_SPECS[b.type];
       if (b.broken) return `${spec.name} — GUASTO! I Droni lo ripareranno automaticamente`;
-      if (b.type === 'relay') {
-        return `Interruttore Relay (${b.relayClosed ? 'ACCESO' : 'SPENTO'}) — Clicca o Tasto Dx per commutare`;
-      }
       if (b.type === 'laser' || b.type === 'tesla') {
         const st =
           b.powerState === 'powered'
             ? 'ALIMENTATA'
             : b.powerState === 'overload'
-            ? 'SOVRACCARICO (Blackout!)'
+            ? 'SOVRACCARICO (costruisci un Generatore!)'
             : 'SENZA CORRENTE (collega un cavo)';
         return `${spec.name} — ${st} · ${Math.ceil(b.hp)}/${b.maxHp} HP`;
       }
@@ -709,15 +719,13 @@ export class GameEngine {
   private getTutorialProgressLabel(): string {
     switch (this.tutorialStep) {
       case 'dig':
-        return '1/5';
+        return '1/4';
       case 'cable':
-        return `2/5 (${this.tutCablesPlaced}/2)`;
+        return `2/4 (${this.tutCablesPlaced}/2)`;
       case 'laser':
-        return '3/5';
-      case 'relay':
-        return '4/5';
+        return '3/4';
       case 'launch':
-        return '5/5';
+        return '4/4';
       default:
         return '';
     }

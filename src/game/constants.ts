@@ -213,17 +213,9 @@ export const TOOLBAR_TOOLS: ToolInfo[] = [
     description: BUILDING_SPECS.cable.description,
   },
   {
-    id: 'relay',
-    label: 'Relay',
-    hotkey: '3',
-    group: 'power',
-    cost: BUILDING_SPECS.relay.cost,
-    description: BUILDING_SPECS.relay.description,
-  },
-  {
     id: 'generator',
     label: 'Generatore',
-    hotkey: '4',
+    hotkey: '3',
     group: 'power',
     cost: BUILDING_SPECS.generator.cost,
     powerDelta: BUILDING_SPECS.generator.powerDelta,

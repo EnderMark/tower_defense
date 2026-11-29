@@ -73,13 +73,8 @@ const TUTORIAL_CONTENT: Record<
     desc: 'Apri <strong>Difese → Laser</strong> e piazzala accanto a un cavo azzurro attivo: si illuminerà subito!',
     highlightTool: 'laser',
   },
-  relay: {
-    title: '4. Prova un Interruttore (Relay)',
-    desc: 'Apri <strong>Energia → Relay</strong> e piazzalo su un cavo: potrai cliccarlo in qualsiasi momento per accendere/spegnere quel settore.',
-    highlightTool: 'relay',
-  },
   launch: {
-    title: '5. Tutto pronto per l\'Ondata 1!',
+    title: '4. Tutto pronto per l\'Ondata 1!',
     desc: 'La linea rossa mostra il percorso dei nemici. Aggiungi altre difese con calma e clicca <strong>AVVIA ONDATA 1</strong>.',
     highlightWave: true,
   },
@@ -322,16 +317,14 @@ window.addEventListener('keydown', (e) => {
   } else if (key === '2') {
     engine.setTool('cable');
   } else if (key === '3') {
-    engine.setTool('relay');
-  } else if (key === '4') {
     engine.setTool('generator');
-  } else if (key === '5') {
+  } else if (key === '4') {
     engine.setTool('laser');
-  } else if (key === '6') {
+  } else if (key === '5') {
     engine.setTool('tesla');
-  } else if (key === '7') {
+  } else if (key === '6') {
     engine.setTool('bulkhead');
-  } else if (key === '8') {
+  } else if (key === '7' || key === '8') {
     engine.setTool('demolish');
   } else if (key === '+' || key === '=') {
     engine.zoomIn();

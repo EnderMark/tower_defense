@@ -35,6 +35,7 @@ export interface EntityContext {
   damageCore: (amount: number) => void;
   markPowerDirty: () => void;
   onEnemyKilled: () => void;
+  triggerShake: (amount: number) => void;
 }
 
 export function spawnParticles(
@@ -769,6 +770,7 @@ function attackBuilding(ctx: EntityContext, e: Enemy, b: Building): void {
       // Mark as broken/cut so Drones automatically rush to repair it and blackout triggers!
       b.broken = true;
       ctx.sound.playCableCut();
+      ctx.triggerShake(b.type === 'generator' ? 6.5 : 4.2);
       ctx.markPowerDirty();
       spawnParticles(ctx.particles, b.x + 0.5, b.y + 0.5, COLORS.overload, 12, 2.8, 2.6, 0.5);
       ctx.floatingTexts.push({
@@ -783,8 +785,9 @@ function attackBuilding(ctx: EntityContext, e: Enemy, b: Building): void {
       // Bulkhead or turret destroyed completely
       ctx.grid.removeBuilding(b.x, b.y);
       ctx.sound.playDemolish();
+      ctx.triggerShake(6.5);
       ctx.markPowerDirty();
-      spawnParticles(ctx.particles, b.x + 0.5, b.y + 0.5, '#94a3b8', 14, 3.0, 2.8, 0.55);
+      spawnParticles(ctx.particles, b.x + 0.5, b.y + 0.5, '#94a3b8', 16, 3.2, 2.8, 0.55);
     }
     e.repathTimer = 0;
   }
